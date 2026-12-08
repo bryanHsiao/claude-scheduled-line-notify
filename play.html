@@ -27,17 +27,27 @@ body{margin:0;background:var(--paper);color:var(--ink);font:400 1rem/1.75 var(--
 a{color:var(--pine);text-underline-offset:3px}
 p,h1,h2{margin:0}
 :focus-visible{outline:3px solid var(--pine);outline-offset:3px;border-radius:6px}
-.page{width:min(1120px,100% - 32px);margin:0 auto;padding:18px 0 56px}
-.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 24px;margin-bottom:12px}
+.page{width:min(1120px,100% - 32px);margin:0 auto;padding:18px 0 20px}
+.top{width:min(100%,max(var(--w,100%),560px));margin:0 auto 12px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 24px}
 .top h1{font:400 1.25rem/1.5 var(--display)}
 
 /* 播放器 */
 .player{background:var(--paper)}
 .frame{position:relative;overflow:hidden;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:18px;cursor:pointer}
 .stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;user-select:none}
-.tall .stage{width:600px;height:960px}
-.cap{min-height:4.4em;display:grid;place-items:center;text-align:center;font-size:clamp(1.08rem,.95rem + .6vw,1.4rem);line-height:1.6;padding:10px 8px;text-wrap:balance}
-.ctrl{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto auto auto;gap:14px;align-items:center}
+.tall .stage{width:600px;height:1060px}
+/* 字幕在畫面底部的固定位置，大小跟著畫面縮放（--s） */
+.cap{position:absolute;left:calc(var(--s,1)*30px);right:calc(var(--s,1)*30px);bottom:calc(var(--s,1)*12px);height:calc(var(--s,1)*94px);display:grid;place-items:center;text-align:center;font-size:max(13px,calc(var(--s,1)*31px));line-height:1.4;text-wrap:balance;pointer-events:none}
+.tall .cap{left:calc(var(--s)*18px);right:calc(var(--s)*18px);height:calc(var(--s)*92px);font-size:calc(var(--s)*28px)}
+.cover:not([hidden])+.cap{visibility:hidden}
+/* 字幕：還沒念到的字是灰色，念到就變綠 */
+.cap span{color:#6a716e;font-weight:500;transition:color .12s}
+.cap .said{color:#007d3a}
+/* 控制列跟畫面同寬：進度條、對齊各段的章節、播放鍵在正中間 */
+.ctrl{width:min(100%,max(var(--w,100%),520px));margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:0 14px;align-items:center}
+.seek,.chaps{grid-column:1/-1}
+.side{display:flex;align-items:center;gap:14px}
+.side.r{justify-content:flex-end;gap:10px}
 .ctrl button{font:inherit;font-size:.92rem;border:1.5px solid var(--line);background:#fff;color:var(--ink);border-radius:99px;min-height:44px;padding:0 16px;cursor:pointer;white-space:nowrap}
 .ctrl button:hover{border-color:var(--pine)}
 .ctrl #play{width:52px;height:52px;padding:0;background:var(--pine);border-color:var(--pine);display:grid;place-items:center}
@@ -58,18 +68,21 @@ p,h1,h2{margin:0}
 .rail{position:absolute;left:0;right:0;top:18px;height:8px;display:flex;gap:3px}
 .rail i{display:block;background:var(--line);border-radius:4px;overflow:hidden}
 .rail i::before{content:"";display:block;height:100%;width:calc(var(--p,0)*100%);background:var(--pine)}
-.chaps{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:14px 0 0;padding:0}
-.chaps button{font:inherit;font-size:.92rem;border:0;background:transparent;color:var(--soft);border-radius:99px;padding:6px 14px;cursor:pointer}
-.chaps button:hover{background:var(--mint);color:var(--ink)}
-.chaps button[aria-current=true]{background:var(--pine);color:#fff}
-.foot{margin-top:24px;font-size:.92rem;color:var(--soft);max-width:52em}
-.foot details{margin-top:10px}
-.foot summary{cursor:pointer;color:var(--ink)}
+.chaps{display:flex;gap:3px;list-style:none;margin:-6px 0 12px;padding:0}
+.chaps li{min-width:0;display:flex;justify-content:center}
+.wrap .chaps{flex-wrap:wrap;justify-content:center;gap:2px 4px}
+.wrap .chaps li{flex:none!important}
+.ctrl .chaps button{font-size:.9rem;border:0;background:transparent;color:var(--soft);min-height:34px;padding:0 11px}
+.ctrl .chaps button:hover{background:var(--mint);color:var(--ink)}
+.ctrl .chaps button[aria-current=true]{background:var(--pine);color:#fff}
+.links{display:flex;flex-wrap:wrap;align-items:center;gap:4px 22px}
+.gh{display:inline-flex;align-items:center;gap:7px}
+.gh svg{width:20px;height:20px;fill:currentColor}
+.foot{display:none;margin-top:20px}
 .player:fullscreen{display:flex;flex-direction:column;justify-content:center;padding:14px 24px;overflow:auto}
-.player:fullscreen .chaps{justify-content:center}
 
 /* 開始與重播 */
-.cover{position:absolute;inset:0;border:0;width:100%;background:transparent;cursor:pointer;display:grid;place-items:end center;padding-bottom:9%}
+.cover{position:absolute;inset:0;border:0;width:100%;background:transparent;cursor:pointer;display:grid;place-items:end center;padding-bottom:4.5%}
 .cover span{display:inline-flex;align-items:center;gap:14px;background:var(--pine);color:#fff;border-radius:99px;font:400 clamp(1.05rem,.9rem + 1vw,1.5rem)/1 var(--display);padding:18px 32px 18px 28px}
 .cover:hover span{background:var(--ink)}
 .cover svg{width:22px;height:22px;fill:var(--marker)}
@@ -77,13 +90,13 @@ p,h1,h2{margin:0}
 
 /* 舞台共用 */
 .abs{position:absolute}
-.full{position:absolute;inset:0}
+.full{position:absolute;inset:0 0 100px}
 .center{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 .zone{position:absolute;border-radius:24px}
 .zlab{font-size:21px;line-height:1.4;display:flex;justify-content:space-between;align-items:center}
-#sheet{left:30px;top:70px;width:310px;height:580px;background:var(--marker-soft);border:2.5px solid var(--marker);padding:22px 20px}
-#term{left:370px;top:70px;width:520px;height:580px;background:var(--ink);color:#e6f1ea;padding:22px 24px}
-#out{left:920px;top:70px;width:330px;height:580px;background:var(--sky);padding:22px 20px;overflow:hidden}
+#sheet{left:30px;top:30px;width:310px;height:580px;background:var(--marker-soft);border:2.5px solid var(--marker);padding:22px 20px}
+#term{left:370px;top:30px;width:520px;height:580px;background:var(--ink);color:#e6f1ea;padding:22px 24px}
+#out{left:920px;top:30px;width:330px;height:580px;background:var(--sky);padding:22px 20px;overflow:hidden}
 .tall #sheet{left:20px;top:18px;width:560px;height:274px;padding:14px 20px}
 .tall #term{left:20px;top:306px;width:560px;height:304px;padding:16px 22px}
 .tall #out{left:20px;top:624px;width:560px;height:320px;padding:14px 20px}
@@ -163,7 +176,7 @@ p,h1,h2{margin:0}
 .big mark{background:linear-gradient(transparent 55%,var(--marker) 55%);color:inherit}
 .clock{width:330px;height:330px}
 .digit{font:400 84px/1.2 var(--display);margin-top:18px;font-variant-numeric:tabular-nums}
-.lanes{position:absolute;inset:60px 60px;display:grid;grid-template-rows:repeat(3,1fr);gap:26px}
+.lanes{position:absolute;inset:30px 60px 120px;display:grid;grid-template-rows:repeat(3,1fr);gap:26px}
 .lane{display:grid;grid-template-columns:400px 1fr 520px;align-items:center}
 .lane>:not(.wire){border-radius:20px;padding:24px 26px;font-size:24px;line-height:1.5}
 .lane b{display:block;font:400 32px/1.4 var(--display)}
@@ -172,7 +185,7 @@ p,h1,h2{margin:0}
 .lane.bad .then{border-color:var(--alert);background:var(--alert-soft)}
 .lane .wire{height:5px;background:var(--pine);transform-origin:0 50%}
 .lane.bad .wire{background:var(--alert)}
-.tall .lanes{inset:24px;gap:22px}
+.tall .lanes{inset:24px 24px 116px;gap:22px}
 .tall .lane{grid-template-columns:1fr;grid-template-rows:auto 30px auto;align-content:center}
 .tall .lane>:not(.wire){padding:14px 20px;font-size:21px}
 .tall .lane b{font-size:27px}
@@ -186,13 +199,16 @@ p,h1,h2{margin:0}
 @media (max-width:640px){
   .page{width:calc(100% - 20px);padding-top:10px}
   .top h1{font-size:1.08rem}
-  .top h1 span,.top a{display:none}
-  .ctrl{grid-template-columns:auto auto minmax(0,1fr) auto auto;gap:4px 10px}
-  .seek{grid-column:1/4;grid-row:1}
-  .time{grid-column:4/6;grid-row:1;justify-self:end}
-  .ctrl #play{grid-area:2/1}.who{grid-area:2/2}.ctrl #sound{grid-area:2/4}.ctrl #rate{grid-area:2/5}
+  .top h1 span,.top .links{display:none}
+  .foot{display:flex}
+  .links a{min-height:44px;display:inline-flex;align-items:center}
+  .ctrl{gap:0 10px}
+  .side:not(.r){display:contents}
+  .time{grid-column:1/-1;grid-row:2;justify-self:center;margin:-6px 0 10px}
+  .who{grid-row:3;grid-column:1;justify-self:start}.ctrl #play{grid-row:3;grid-column:2}.side.r{grid-row:3;grid-column:3}
+  .chaps{grid-row:4;margin:14px 0 0}
+  .ctrl .chaps button{min-height:44px;padding:0 14px}
   #full{display:none}
-  .cap{min-height:5em}
 }
 </style>
 </head>
@@ -200,7 +216,8 @@ p,h1,h2{margin:0}
 <div class="page">
   <div class="top">
     <h1><span>動畫版：</span>一段 prompt，怎麼變成一則 LINE 通知</h1>
-    <a href="index.html">看完整圖文版</a>
+    <div class="links"><a href="index.html">看完整圖文版</a>
+    <a class="gh" href="https://github.com/bryanHsiao/claude-scheduled-line-notify"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a></div>
   </div>
 
   <div class="player" id="player">
@@ -346,28 +363,21 @@ p,h1,h2{margin:0}
         </div>
       </div>
       <button class="cover" id="cover" type="button"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg><b id="cover-t" style="font-weight:400">播放</b></span></button>
+      <div class="cap"><div id="cap"></div></div>
     </div>
-
-    <div class="cap" id="cap"></div>
 
     <div class="ctrl">
-      <button id="play" type="button" aria-label="播放"><svg viewBox="0 0 16 16" aria-hidden="true"><path id="ico" d="M3 1.5v13l11-6.5z"/></svg></button>
       <div class="seek"><div class="rail" id="rail"></div><input id="seek" type="range" min="0" step="0.1" value="0" aria-label="播放進度"></div>
-      <span class="time" id="time"></span>
-      <div class="who" id="who" role="group" aria-label="旁白聲音"><button type="button" data-v="female" aria-pressed="true">女聲</button><button type="button" data-v="male" aria-pressed="false">男聲</button></div>
-      <button id="sound" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path id="waves"/></svg></button>
-      <button id="rate" type="button" aria-label="播放速度 1 倍">1×</button>
-      <button id="full" type="button">全螢幕</button>
+      <ol class="chaps" id="chaps"></ol>
+      <div class="side"><div class="who" id="who" role="group" aria-label="旁白聲音"><button type="button" data-v="female" aria-pressed="true">女聲</button><button type="button" data-v="male" aria-pressed="false">男聲</button></div><span class="time" id="time"></span></div>
+      <button id="play" type="button" aria-label="播放"><svg viewBox="0 0 16 16" aria-hidden="true"><path id="ico" d="M3 1.5v13l11-6.5z"/></svg></button>
+      <div class="side r"><button id="sound" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path id="waves"/></svg></button><button id="rate" type="button" aria-label="播放速度 1 倍">1×</button><button id="full" type="button">全螢幕</button></div>
     </div>
-    <ol class="chaps" id="chaps"></ol>
     <audio id="vo" src="play-female.m4a?v=4" preload="auto"></audio>
   </div>
 
-  <div class="foot">
-    <p>「請假系統連不上」和「LINE 額度用完」是依 prompt 的規則推演。旁白是電腦合成的語音。</p>
-    <p style="margin-top:8px"><a href="index.html">看完整圖文版</a></p>
-    <details><summary>文字版旁白</summary><div id="script"></div></details>
-  </div>
+  <div class="links foot"><a href="index.html">看完整圖文版</a>
+    <a class="gh" href="https://github.com/bryanHsiao/claude-scheduled-line-notify"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a></div>
 </div>
 
 <script>
@@ -384,6 +394,11 @@ p,h1,h2{margin:0}
     {t:88.9,n:'出狀況時',c:[[0,'狀況不同，走的路也不同。',2.71,2.39],[3,'放假那天，查完行事曆就安靜結束。',3.84,3.44],[7,'請假系統連不上，就送紅色警告到管理群組。',4.11,3.62],[11.4,'LINE 額度用完，連警告都送不出去，所以改寄 Email。',4.7,3.72]]},
     {t:105.9,n:'收尾',c:[[0,'你寫規則，Claude 翻成指令，雲端電腦去執行。',4.44,3.88],[5,'想自己做一個？完整圖文版裡有步驟和 prompt 範本。',5.18,4.64]]}
   ];
+  /* 每個字開始念的時間：百分之一秒，從那一句的開頭算起 */
+  var WT={
+    female:[[25,39,55,75,103,131,143,167,183,195,215,235,251,267,279,299,327,347,371],[38,70,94,114,126,142,154,166,186,242,266,278,290,310,330,346],[61,97,109,121,137,157,177,249,345,373,393,413,429,449,493,505,529,549,565,613,661,677,693,713,733],[35,51,63,75,111,139,155,167,187,201,215,231,271,283,295,311,327,339,367,391,427,447,459],[63,91,107,131,143,171,183,195,225,255,279,291,294],[60,76,88,100,116,156,196,224,244,260,288,332,348,360,372],[47,95,111,123,135,163,179,195,219,255,279,299,319,339,359,375,387],[57,129,145,201,221,237,253,265,281,301,345,373,385,401],[40,55,67,79,95,135,171,191,203,215,235,251,267],[0,27,47,71,110,162,186,198,214,236,258,294,318,330,342,354,366,390],[53,69,85,117,141,153,165],[20,36,48,64,80,112,144,160,172,184,196,208,220],[61,93,109,121,137,185,209,229,249,269,293],[23,54,66,82,114,130,154,166,202,230,250,282,298,310,326],[31,84,100,120,156,184,204,228,244,256,268,304,324,336,348,360],[48,88,109,145,165,180,205,237,269,284,300,317,328,348,372,384,397,408,433],[61,84,100,112,141,172,184,200,212,281,325,345,356,369,397,408,420,436,473,512,536,548,561,576,589],[72,84,117,153,164,197,220,236,269,297,317,336,364,381,397],[58,81,94,142,161,175,189,214,223],[36,76,88,108,120,136,193,217,229,241,253,269,295,321,341,357,377,393,405,417],[27,47,63,75,103,127,139,167,183,195],[48,84,100,116,156,184,208,224,240,264,280,304,324,344],[20,44,60,72,84,96,108,144,164,188,204,224,236,268,292,308,320,336],[49,89,105,121,137,177,201,225,245,257,273,285,297,333,361,373,393,409],[62,82,98,114,150,186,212,238,258,302,334,346,362,374,386,414],[42,66,78,90,102,114,150,186,202,218,230,246,262,282,302,330,352,374,390]],
+    male:[[48,63,75,95,135,167,179,195,207,219,231,247,263,275,287,303,327,347,371],[32,45,61,73,85,101,113,125,141,189,205,217,229,245,265,277],[41,52,64,76,88,104,116,164,248,272,284,304,316,340,392,404,424,444,460,500,540,552,564,576,592],[7,25,37,49,81,101,117,129,145,161,173,185,213,229,241,253,269,285,305,321,365,377,398],[34,46,59,95,107,143,155,167,181,195,211,223,226],[54,66,77,89,109,154,186,209,222,238,261,289,302,313,325],[30,60,71,84,96,116,132,148,164,196,216,228,243,264,280,296,312],[41,109,141,173,196,212,225,236,249,264,296,312,325,344],[22,30,42,59,78,119,147,162,178,191,206,223,238],[58,86,105,126,177,204,230,241,254,270,286,302,314,326,338,350,362,377],[19,41,61,105,129,145,157],[40,59,72,88,104,132,144,155,168,180,192,204,223],[40,53,70,81,101,153,170,181,197,213,238],[14,34,53,70,89,105,121,134,165,185,201,237,249,261,277],[57,90,102,121,145,162,173,190,202,213,226,238,249,266,277,293],[31,55,67,103,131,151,179,195,227,239,255,271,283,295,315,327,339,351,379],[32,46,59,70,98,118,130,142,154,195,250,270,282,302,327,338,350,370,391,418,430,442,454,470,482],[32,48,80,108,120,148,169,181,212,228,248,261,281,297,309],[39,64,83,131,152,164,175,195,205],[36,52,69,84,97,112,169,180,192,205,216,233,260,288,300,316,336,348,360,374],[42,62,75,86,114,134,147,158,170,183],[59,88,103,127,159,175,195,211,223,236,247,264,280,295],[30,46,58,70,82,98,110,142,162,182,198,214,230,242,254,266,278,294],[22,44,56,68,88,112,132,148,160,172,184,196,212,248,260,272,284,300],[40,52,64,80,120,160,172,184,204,244,272,288,300,312,324,348],[36,48,60,72,84,96,140,168,180,192,204,216,228,244,264,280,292,328,336]]
+  };
   /* 在區域之間移動的東西：章節、開始、秒數、起點、終點、文字、顏色 */
   var PK=[
     [1,9.2,1.1,'sheet','term','prompt','y'],
@@ -394,12 +409,12 @@ p,h1,h2{margin:0}
     [6,.1,1.1,'sheet','term','推播到群組','y'],[6,3.1,1.3,'term','out','卡片＋權杖＋鑰匙',''],[6,4.5,.9,'out','term','200 收下了','g']
   ];
   /* 每個聲音有自己的時間軸 */
-  var SEG,END;
+  var SEG,END,who;
   function timeline(v){
-    SEG=[];END=0;
+    who=v;SEG=[];END=0;
     CH.forEach(function(c,i){c.T=END;c.c.forEach(function(x,j){
       var b=c.c[j+1]?c.t+c.c[j+1][0]:CH[i+1]?CH[i+1].t:c.t+9,d=x[v==='male'?3:2];
-      SEG.push({T:END,d:d,a:c.t+x[0],b:b});END=Math.round((END+d)*100)/100;
+      SEG.push({T:END,d:d,a:c.t+x[0],b:b,s:x[1]});END=Math.round((END+d)*100)/100;
     })});
   }
   timeline('female');
@@ -445,19 +460,21 @@ p,h1,h2{margin:0}
     var fs=document.fullscreenElement===player;
     tall=innerWidth<=640&&innerHeight>innerWidth;
     player.classList.toggle('tall',tall);
-    var W=tall?600:1280,H=tall?960:720;
+    var W=tall?600:1280,H=tall?1060:720;
     var room=player.clientWidth-(fs?48:0);
-    var other=tall?170:(fs?250:270);
+    var other=tall?165:(fs?185:225);
     var w=Math.min(room,Math.max(280,innerHeight-other)*W/H);
     if(tall) w=Math.min(room,Math.max(w,room*.86));
     frame.style.width=w+'px';frame.style.height=w*H/W+'px';
     stage.style.transform='scale('+w/W+')';
+    frame.style.setProperty('--s',w/W);document.body.style.setProperty('--w',w+'px');
+    player.classList.toggle('wrap',w<700);
     ['sheet','term','out'].forEach(function(id){var e=$(id);A[id]=[e.offsetLeft+e.offsetWidth/2,e.offsetTop+e.offsetHeight*(tall?.55:.62)]});
     packs.forEach(function(p){p.w=p.el.offsetWidth;p.h=p.el.offsetHeight});
     render();
   }
 
-  var T=0,t=0,wait=0,voOff=false,on=false,last=0,rate=1,ended=false,capNow=null,chNow=-1;
+  var T=0,t=0,wait=0,voOff=false,on=false,last=0,rate=1,ended=false,capNow=null,words=[],chNow=-1;
   function fxOf(fx,p){
     if(calm&&fx!=='grow') return 'none';
     var r=1-out3(p);
@@ -516,8 +533,12 @@ p,h1,h2{margin:0}
 
     /* 字幕與控制列 */
     var ci=0;CH.forEach(function(c,i){if(t>=c.t) ci=i});
-    var line='';CH[ci].c.forEach(function(c){if(t>=CH[ci].t+c[0]) line=c[1]});
-    if(line!==capNow) cap.textContent=capNow=line;
+    var si=0;SEG.forEach(function(g,i){if(T>=g.T) si=i});
+    if(si!==capNow){
+      capNow=si;cap.textContent='';
+      words=SEG[si].s.match(/[A-Za-z0-9]+:?[\s，。：？]*|[^\s，。：？][\s，。：？]*/g).map(function(w){var e=document.createElement('span');e.textContent=w;return cap.appendChild(e)});
+    }
+    words.forEach(function(e,i){e.className=(T-SEG[si].T)*100>=WT[who][si][i]?'said':''});
     if(ci!==chNow){chNow=ci;[].forEach.call($('chaps').querySelectorAll('button'),function(b,i){b.setAttribute('aria-current',i===ci)})}
     [].forEach.call($('rail').children,function(r,i){var z=i+1<CH.length?CH[i+1].T:END;r.style.setProperty('--p',clamp((T-CH[i].T)/(z-CH[i].T)))});
     seek.value=T;seek.setAttribute('aria-valuetext',fmt(T)+'，'+CH[ci].n);
@@ -588,13 +609,12 @@ p,h1,h2{margin:0}
 
   function scale(){
     seek.max=END;
-    [].forEach.call($('rail').children,function(r,i){r.style.flex=((i+1<CH.length?CH[i+1].T:END)-CH[i].T)+' 0 0'});
+    [].forEach.call($('rail').children,function(r,i){r.style.flex=$('chaps').children[i].style.flex=((i+1<CH.length?CH[i+1].T:END)-CH[i].T)+' 0 0'});
   }
   CH.forEach(function(c,i){
     $('rail').appendChild(document.createElement('i'));
     var li=document.createElement('li'),b=document.createElement('button');b.type='button';b.textContent=c.n;
     b.addEventListener('click',function(){go(c.T);set(true)});li.appendChild(b);$('chaps').appendChild(li);
-    var p=document.createElement('p');p.textContent=c.n+'：'+c.c.map(function(x){return x[1]}).join('');$('script').appendChild(p);
   });
   scale();
   $('play').addEventListener('click',function(){set(!on)});

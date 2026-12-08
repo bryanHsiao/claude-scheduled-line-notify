@@ -48,7 +48,12 @@ mark{background:linear-gradient(transparent 52%,var(--marker) 52%);color:inherit
 .hero .lead{font-size:1.08rem}
 .watch{display:inline-flex;align-items:center;gap:12px;margin-top:26px;background:var(--pine);color:#fff;text-decoration:none;border-radius:99px;padding:10px 22px 10px 18px}
 .watch:hover{background:var(--ink)}
+.go{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+.go .watch{margin-top:0}
+.go .gh{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+.go .gh:hover{background:#fff;box-shadow:inset 0 0 0 1.5px var(--pine)}
 .watch svg{width:16px;height:16px;fill:var(--marker)}
+.go .gh svg{width:20px;height:20px;fill:currentColor}
 
 /* LINE 聊天室示意 */
 .chat{background:var(--sky);border-radius:26px;padding:18px 16px 22px;min-height:290px}
@@ -234,7 +239,8 @@ footer ul{padding-left:1.2em;margin:8px 0 0}
   <div>
     <h1>一段 prompt，<br>怎麼變成群組裡的一則 LINE 通知</h1>
     <p class="lead">每天早上 8:55，Claude 會自己醒來，確認今天要不要上班，去請假系統抓資料，做成卡片，推到 LINE 群組。這套流程沒有部署主機，也沒有一支固定的程式，只有一段用中文寫的 prompt。這一頁把中間發生的每件事攤開來看。</p>
-    <a class="watch" href="play.html"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg>看 2 分鐘動畫版</a>
+    <div class="go"><a class="watch" href="play.html"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg>看 2 分鐘動畫版</a>
+    <a class="watch gh" href="https://github.com/bryanHsiao/claude-scheduled-line-notify"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a></div>
   </div>
   <div class="chat" role="img" aria-label="LINE 群組示意圖：機器人送出今日請假通知卡片，內容是今日共 1 人請假，王小明，一般特休">
     <div class="chat-top">部門群組</div>
