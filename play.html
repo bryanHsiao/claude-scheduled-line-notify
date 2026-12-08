@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>動畫版：一段 prompt 怎麼變成 LINE 群組通知</title>
+<meta name="description" content="2 分鐘動畫，看 Claude 排程任務怎麼把一段中文 prompt 變成群組裡的 LINE 通知。">
+<meta property="og:title" content="動畫版：一段 prompt 怎麼變成 LINE 群組通知">
+<meta property="og:description" content="2 分鐘看完：查行事曆、抓請假資料、做卡片、推播到 LINE。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%231a5c3a'/%3E%3Cpath d='M12 9v14l11-7z' fill='%23ffe066'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Huninn&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f2f6f4; --ink:#14231b; --soft:#4d5f55; --line:#cfdbd4;
+  --pine:#1a5c3a; --mint:#dcefe4; --marker:#ffe066; --marker-soft:#fff6cc;
+  --sky:#8fafd6; --sky-soft:#e1eaf5; --alert:#b02a37; --alert-soft:#fbe6e8;
+  --display:"Huninn","Noto Sans TC","Microsoft JhengHei",sans-serif;
+  --body:"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;
+  --mono:"IBM Plex Mono",Consolas,"Noto Sans TC",monospace;
+  color-scheme:light;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 1rem/1.75 var(--body)}
+a{color:var(--pine);text-underline-offset:3px}
+p,h1,h2{margin:0}
+:focus-visible{outline:3px solid var(--pine);outline-offset:3px;border-radius:6px}
+.page{width:min(1120px,100% - 32px);margin:0 auto;padding:18px 0 56px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 24px;margin-bottom:12px}
+.top h1{font:400 1.25rem/1.5 var(--display)}
+
+/* 播放器 */
+.player{background:var(--paper)}
+.frame{position:relative;overflow:hidden;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:18px;cursor:pointer}
+.stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;user-select:none}
+.tall .stage{width:600px;height:960px}
+.cap{min-height:4.4em;display:grid;place-items:center;text-align:center;font-size:clamp(1.08rem,.95rem + .6vw,1.4rem);line-height:1.6;padding:10px 8px;text-wrap:balance}
+.ctrl{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto auto auto auto;gap:14px;align-items:center}
+.ctrl button{font:inherit;font-size:.92rem;border:1.5px solid var(--line);background:#fff;color:var(--ink);border-radius:99px;min-height:44px;padding:0 16px;cursor:pointer;white-space:nowrap}
+.ctrl button:hover{border-color:var(--pine)}
+.ctrl #play{width:52px;height:52px;padding:0;background:var(--pine);border-color:var(--pine);display:grid;place-items:center}
+.ctrl #play svg{width:20px;height:20px;fill:#fff}
+.who{display:flex;border:1.5px solid var(--line);border-radius:99px;background:#fff}
+.who:hover{border-color:var(--pine)}
+.ctrl .who button{border:0;background:transparent;color:var(--soft);min-height:41px;padding:0 13px}
+.ctrl .who button[aria-pressed=true]{background:var(--mint);color:var(--ink)}
+.ctrl #sound{width:44px;padding:0;display:grid;place-items:center}
+.ctrl #sound svg{width:22px;height:22px;fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.time{font:400 .88rem/1 var(--mono);color:var(--soft);white-space:nowrap}
+.seek{position:relative;height:44px;display:grid;align-items:center}
+.seek input{appearance:none;-webkit-appearance:none;width:100%;height:44px;margin:0;background:transparent;cursor:pointer;position:relative;z-index:1}
+.seek input::-webkit-slider-runnable-track{height:8px;background:transparent}
+.seek input::-moz-range-track{height:8px;background:transparent}
+.seek input::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-6px;border-radius:50%;background:var(--marker);border:4px solid var(--pine)}
+.seek input::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--marker);border:4px solid var(--pine)}
+.rail{position:absolute;left:0;right:0;top:18px;height:8px;display:flex;gap:3px}
+.rail i{display:block;background:var(--line);border-radius:4px;overflow:hidden}
+.rail i::before{content:"";display:block;height:100%;width:calc(var(--p,0)*100%);background:var(--pine)}
+.chaps{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:14px 0 0;padding:0}
+.chaps button{font:inherit;font-size:.92rem;border:0;background:transparent;color:var(--soft);border-radius:99px;padding:6px 14px;cursor:pointer}
+.chaps button:hover{background:var(--mint);color:var(--ink)}
+.chaps button[aria-current=true]{background:var(--pine);color:#fff}
+.foot{margin-top:24px;font-size:.92rem;color:var(--soft);max-width:52em}
+.foot details{margin-top:10px}
+.foot summary{cursor:pointer;color:var(--ink)}
+.player:fullscreen{display:flex;flex-direction:column;justify-content:center;padding:14px 24px;overflow:auto}
+.player:fullscreen .chaps{justify-content:center}
+
+/* 開始與重播 */
+.cover{position:absolute;inset:0;border:0;width:100%;background:transparent;cursor:pointer;display:grid;place-items:end center;padding-bottom:9%}
+.cover span{display:inline-flex;align-items:center;gap:14px;background:var(--pine);color:#fff;border-radius:99px;font:400 clamp(1.05rem,.9rem + 1vw,1.5rem)/1 var(--display);padding:18px 32px 18px 28px}
+.cover:hover span{background:var(--ink)}
+.cover svg{width:22px;height:22px;fill:var(--marker)}
+.cover[hidden]{display:none}
+
+/* 舞台共用 */
+.abs{position:absolute}
+.full{position:absolute;inset:0}
+.center{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.zone{position:absolute;border-radius:24px}
+.zlab{font-size:21px;line-height:1.4;display:flex;justify-content:space-between;align-items:center}
+#sheet{left:30px;top:70px;width:310px;height:580px;background:var(--marker-soft);border:2.5px solid var(--marker);padding:22px 20px}
+#term{left:370px;top:70px;width:520px;height:580px;background:var(--ink);color:#e6f1ea;padding:22px 24px}
+#out{left:920px;top:70px;width:330px;height:580px;background:var(--sky);padding:22px 20px;overflow:hidden}
+.tall #sheet{left:20px;top:18px;width:560px;height:274px;padding:14px 20px}
+.tall #term{left:20px;top:306px;width:560px;height:304px;padding:16px 22px}
+.tall #out{left:20px;top:624px;width:560px;height:320px;padding:14px 20px}
+
+.rules{list-style:none;margin:18px 0 0;padding:0}
+.rules li{font-size:25px;line-height:1.5;padding:12px 0 12px 34px;position:relative;word-break:keep-all}
+.rules li span{background:linear-gradient(var(--marker),var(--marker)) no-repeat 0 88%/calc(var(--h,0)*100%) 46%;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.rules li svg{position:absolute;left:0;top:17px;width:22px;height:22px;fill:none;stroke:var(--pine);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:calc(24*(1 - var(--c,0)));opacity:calc(var(--c,0)*8)}
+.tall .rules{margin-top:4px}
+.tall .rules li{font-size:21px;padding:2px 0 2px 32px}
+.tall .rules li svg{top:7px}
+
+.scr{position:absolute;left:24px;right:24px;top:72px}
+.tall .scr{left:22px;right:22px;top:54px}
+.scr p{font:400 21px/1.7 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:12px}
+.tall .scr p{font-size:18px;line-height:1.55;margin-bottom:7px}
+.scr .dim{color:#93ad9f}.scr .hi{color:var(--marker)}
+.scr .err{color:#ff9aa5}.scr .ok{color:#8fe0b2}
+.scr p.say{font-family:var(--body);font-size:26px}
+.tall .scr p.say{font-size:22px}
+.gho{visibility:hidden}
+.wait{height:14px;border-radius:7px;background:#2c4437;overflow:hidden;margin:0 0 14px}
+.wait i{display:block;height:100%;background:var(--marker);transform-origin:0 0}
+
+#out>div{position:absolute;inset:22px 20px}
+.tall #out>div{inset:14px 20px}
+.svc{position:absolute;left:0;right:0;top:50px;bottom:0}
+.tall .svc{top:38px}
+.box{background:#fff;border-radius:18px;padding:22px;text-align:center}
+.cal-h{background:var(--alert);color:#fff;font-size:24px;text-align:center;border-radius:18px 18px 0 0;padding:8px}
+.cal-d{background:#fff;border-radius:0 0 18px 18px;padding:12px 10px 22px;text-align:center}
+.cal-d b{display:block;font:400 120px/1.1 var(--display)}
+.cal-d small{font-size:26px;color:var(--soft)}
+.stampd{position:absolute;right:0;top:262px;border:5px solid var(--pine);color:var(--pine);background:#fff;border-radius:14px;font:400 34px/1.2 var(--display);padding:8px 16px}
+.tall .calwrap{width:250px;margin:0 auto}
+.tall .cal-d b{font-size:92px}.tall .cal-d{padding-bottom:12px}
+.tall .stampd{right:34px;top:136px}
+.rack{display:grid;gap:12px}
+.rack i{display:flex;align-items:center;gap:8px;height:58px;border-radius:12px;background:#fff;padding:0 18px}
+.rack i::before{content:"";width:14px;height:14px;border-radius:50%;background:var(--dot,var(--line))}
+.rack i::after{content:"";height:8px;flex:1;border-radius:4px;background:var(--line)}
+.tall .rack i{height:40px}.tall .rack{gap:8px}
+.svc .msgline{margin-top:18px;font-size:25px;line-height:1.5;text-align:center;background:#fff;border-radius:14px;padding:12px 14px}
+.over{position:relative}.over>*{position:absolute;left:0;right:0;top:0}
+.tall .svc .msgline{margin-top:10px;padding:8px 14px}
+
+.flex{background:#fff;border-radius:18px;overflow:hidden;text-align:left;font-size:22px;line-height:1.7}
+.flex-h{background:var(--pine);color:#fff;font-weight:700;font-size:23px;padding:14px 18px}
+.flex-h small{display:block;font-weight:400;font-size:18px;color:#cceedc}
+.flex-b{padding:14px 18px 18px}
+.flex-b .sum{color:var(--pine);font-weight:700}
+.flex-b hr{border:0;border-top:2px solid #e3e3e3;margin:10px 0}
+.row{display:grid;grid-template-columns:48px 1fr;gap:10px}.row span{color:#666}
+.slot{position:relative}
+.slot::before{content:"";position:absolute;inset:5px 0;border-radius:6px;background:#edf1ef;opacity:calc(1 - var(--f,0))}
+.tall .flex{width:350px;margin:0 auto;font-size:18px;line-height:1.45}
+.tall .flex-h{padding:8px 16px;font-size:20px}.tall .flex-h small{font-size:16px}
+.tall .flex-b{padding:8px 16px 10px}.tall .flex-b hr{margin:5px 0}
+.keybox svg{width:120px;height:120px;display:block;margin:0 auto 6px}
+.keybox .uuid{font:500 21px/1.6 var(--mono);overflow-wrap:anywhere;background:var(--mint);border-radius:12px;padding:10px;min-height:88px}
+.tall .keybox{padding:14px 20px}.tall .keybox svg{width:64px;height:64px}.tall .keybox .uuid{min-height:0;font-size:19px}
+.tall .keybox+.msgline{font-size:20px}
+.msg{display:grid;grid-template-columns:44px minmax(0,1fr);gap:10px}
+.tall .msg{width:420px;margin:0 auto}
+.ava{width:44px;height:44px;border-radius:50%;background:var(--pine);color:#fff;display:grid;place-items:center;font:400 22px/1 var(--display)}
+.from{font-size:17px;line-height:1.4;margin-bottom:5px;color:#1b2f4a}
+.msg .flex{font-size:18px;width:auto}
+.tall .msg .flex{font-size:17px;line-height:1.4;width:auto}
+
+.pk{position:absolute;left:0;top:0;z-index:5;white-space:nowrap;font-size:25px;line-height:1.3;border-radius:99px;padding:10px 20px;box-shadow:0 8px 22px rgb(20 35 27/.22);background:#fff;visibility:hidden}
+.pk.y{background:var(--marker)}.pk.g{background:var(--pine);color:#fff}.pk.r{background:var(--alert);color:#fff}
+
+/* 開場、時鐘、分岔、收尾 */
+.big{font:400 72px/1.35 var(--display)}
+.mid{font:400 34px/1.6 var(--display);color:var(--soft);margin-top:20px}
+.tall .big{font-size:50px}.tall .mid{font-size:26px;padding:0 24px}
+.big mark{background:linear-gradient(transparent 55%,var(--marker) 55%);color:inherit}
+.clock{width:330px;height:330px}
+.digit{font:400 84px/1.2 var(--display);margin-top:18px;font-variant-numeric:tabular-nums}
+.lanes{position:absolute;inset:60px 60px;display:grid;grid-template-rows:repeat(3,1fr);gap:26px}
+.lane{display:grid;grid-template-columns:400px 1fr 520px;align-items:center}
+.lane>:not(.wire){border-radius:20px;padding:24px 26px;font-size:24px;line-height:1.5}
+.lane b{display:block;font:400 32px/1.4 var(--display)}
+.lane .if{background:var(--mint)}
+.lane .then{background:#fff;border:3px solid var(--pine)}
+.lane.bad .then{border-color:var(--alert);background:var(--alert-soft)}
+.lane .wire{height:5px;background:var(--pine);transform-origin:0 50%}
+.lane.bad .wire{background:var(--alert)}
+.tall .lanes{inset:24px;gap:22px}
+.tall .lane{grid-template-columns:1fr;grid-template-rows:auto 30px auto;align-content:center}
+.tall .lane>:not(.wire){padding:14px 20px;font-size:21px}
+.tall .lane b{font-size:27px}
+.tall .lane .wire{width:5px;height:30px;margin-left:40px;transform-origin:50% 0}
+.trio{display:flex;gap:30px;margin-bottom:44px}
+.trio div{width:340px;border-radius:24px;padding:34px 20px;font:400 38px/1.4 var(--display)}
+.trio small{display:block;font:400 22px/1.6 var(--body);margin-top:8px}
+.tall .trio{flex-direction:column;gap:18px;margin-bottom:26px}
+.tall .trio div{width:480px;padding:20px;font-size:34px}
+
+@media (max-width:640px){
+  .page{width:calc(100% - 20px);padding-top:10px}
+  .top h1{font-size:1.08rem}
+  .top h1 span,.top a{display:none}
+  .ctrl{grid-template-columns:auto auto minmax(0,1fr) auto auto;gap:4px 10px}
+  .seek{grid-column:1/4;grid-row:1}
+  .time{grid-column:4/6;grid-row:1;justify-self:end}
+  .ctrl #play{grid-area:2/1}.who{grid-area:2/2}.ctrl #sound{grid-area:2/4}.ctrl #rate{grid-area:2/5}
+  #full{display:none}
+  .cap{min-height:5em}
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="top">
+    <h1><span>動畫版：</span>一段 prompt，怎麼變成一則 LINE 通知</h1>
+    <a href="index.html">看完整圖文版</a>
+  </div>
+
+  <div class="player" id="player">
+    <div class="frame" id="frame">
+      <div class="stage" id="stage" aria-hidden="true">
+
+        <!-- 0 開場 -->
+        <div class="full center" data-s="0">
+          <div class="big" data-t="-1,7.4" data-fx="fade">一段 <mark>prompt</mark><br>怎麼變成一則 LINE 通知</div>
+          <div class="mid" data-t="-1,7.4" data-fx="fade">每天早上 8:55，它自己會動起來</div>
+          <div style="height:110px"></div>
+        </div>
+
+        <!-- 1 時鐘 -->
+        <div class="full center" data-s="1">
+          <div data-t="0,6" data-fx="pop">
+            <svg class="clock" viewBox="0 0 200 200">
+              <circle cx="100" cy="100" r="92" fill="#f2f6f4" stroke="#1a5c3a" stroke-width="8"/>
+              <g id="ticks" stroke="#14231b" stroke-width="4" stroke-linecap="round"></g>
+              <line id="hh" x1="100" y1="100" x2="100" y2="56" stroke="#14231b" stroke-width="9" stroke-linecap="round"/>
+              <line id="mh" x1="100" y1="100" x2="100" y2="34" stroke="#14231b" stroke-width="6" stroke-linecap="round"/>
+              <line id="sh" x1="100" y1="112" x2="100" y2="26" stroke="#b02a37" stroke-width="3" stroke-linecap="round"/>
+              <circle cx="100" cy="100" r="7" fill="#ffe066" stroke="#14231b" stroke-width="3"/>
+            </svg>
+            <div class="digit" id="digit">08:54:52</div>
+          </div>
+        </div>
+
+        <!-- 三個區域：prompt、雲端電腦、外部服務 -->
+        <div class="zone" id="sheet" data-s="1" data-t="8.2,@7" data-fx="left">
+          <div class="zlab"><b>你寫的 prompt</b><span>摘要</span></div>
+          <ol class="rules" id="rules">
+            <li><span>先查行事曆，放假就不發</span></li>
+            <li><span>抓今天的請假資料，失敗就重試</span></li>
+            <li><span>做成卡片訊息</span></li>
+            <li><span>算出防重複的鑰匙</span></li>
+            <li><span>推播到 LINE 群組</span></li>
+            <li><span>失敗了要通知我</span></li>
+          </ol>
+        </div>
+
+        <div class="zone" id="term" data-s="1" data-t="6.4,@7" data-fx="pop">
+          <div class="zlab"><b>雲端電腦</b><span style="color:#93ad9f">Claude 在這裡下指令</span></div>
+
+          <div class="scr" data-s="1">
+            <p class="dim" data-t="7.4,@2" data-type="7.4,1">開機完成，這是全新的環境</p>
+            <p class="say" data-t="10,@2" data-type="10,1.1">收到 prompt，開始照規則做。</p>
+          </div>
+
+          <div class="scr" data-s="2">
+            <p data-t="4.2,13.7" data-type="4.2,1.8"><span class="dim">$ </span>curl …/TaiwanCalendar/2026.json</p>
+            <p data-t="8.6,13.7" data-fx="fade">{ "date": "20261130",
+  "week": "一",
+  <span class="hi">"isHoliday": false</span> }</p>
+            <p class="say ok" data-t="10.4,13.7" data-type="10.4,.8">今天要上班，繼續。</p>
+          </div>
+
+          <div class="scr" data-s="3">
+            <p data-t="1.8,17.7" data-type="1.8,1.4"><span class="dim">$ </span>curl …/leaveToday?today=2026/11/30</p>
+            <p class="err" data-t="5,17.7" data-fx="fade">連線中斷</p>
+            <div data-t="8.6,17.7" data-fx="fade"><p class="dim" style="margin-bottom:6px">$ sleep 10</p><div class="wait"><i id="wait"></i></div></div>
+            <p data-t="11.6,17.7" data-type="11.6,.8"><span class="dim">$ </span>curl …/leaveToday  <span class="dim"># 第 2 次</span></p>
+            <p class="ok" data-t="14.2,17.7" data-fx="fade">HTTP 200，1 筆假單</p>
+          </div>
+
+          <div class="scr" data-s="4">
+            <p data-t="1.4,12.7" data-fx="fade">{
+  "name":      <span class="hi">"王小明"</span>,
+  "type":      <span class="hi">"一般特休"</span>,
+  "startDate": <span class="hi">"2026/11/30"</span>,
+  "duration":  <span class="hi">"1天"</span>,
+  "startTime": <span class="hi">"09:00"</span>,
+  "endTime":   <span class="hi">"18:00"</span>
+}</p>
+          </div>
+
+          <div class="scr" data-s="5">
+            <p class="dim" data-t="1,12.7" data-fx="fade"># 把兩樣東西接在一起</p>
+            <p data-t="1.6,12.7" data-type="1.6,1.4">群組 ID + "::" + 整張卡片的內容</p>
+            <p class="dim" data-t="3.4,12.7" data-fx="fade"># 丟進 SHA-256，取前 32 碼</p>
+            <p data-t="4,12.7" data-type="4,1"><span class="hi">sha256</span>( … )</p>
+          </div>
+
+          <div class="scr" data-s="6">
+            <p data-t="1,13.7" data-type="1,2.6"><span class="dim">$ </span>curl -X POST
+  <span class="hi">api.line.me/v2/bot/message/push</span>
+  Authorization: Bearer ••••••••
+  X-Line-Retry-Key: cd852c15-…</p>
+            <p class="ok" data-t="6.4,13.7" data-fx="fade">HTTP 200</p>
+            <p class="say ok" data-t="10.6,13.7" data-type="10.6,1">推播成功，共 1 人請假。</p>
+          </div>
+        </div>
+
+        <div class="zone" id="out" data-s="2" data-t="2.2,@7" data-fx="right">
+          <div data-s="2" data-t="0,13.8" data-fx="fade"><div class="zlab"><b>政府行事曆</b></div>
+            <div class="svc"><div class="calwrap"><div class="cal-h">11 月</div><div class="cal-d"><b>30</b><small>星期一</small></div></div>
+            <div class="stampd" data-t="8.2" data-fx="stamp">上班日</div></div></div>
+
+          <div data-s="3" data-t="0,17.8" data-fx="fade"><div class="zlab"><b>公司請假系統</b></div>
+            <div class="svc"><div class="rack" id="rack"><i></i><i></i><i></i></div>
+              <div class="over"><div class="msgline" style="color:var(--alert)" data-t="4.6,11.4" data-fx="fade">斷線了</div>
+              <div class="msgline" data-t="13.6" data-fx="fade">今天 1 人請假</div></div></div></div>
+
+          <div data-s="4" data-t="0,12.8" data-fx="fade"><div class="zlab"><b>卡片範本</b></div>
+            <div class="svc"><div class="flex"><div class="flex-h">📅 今日請假通知<small>2026/11/30</small></div>
+              <div class="flex-b"><div class="sum">今日共 1 人請假</div><hr>
+                <div class="slot" data-f="4.3"><b data-t="4.3" data-fx="fade">👤 王小明</b></div>
+                <div class="row"><span>假別</span><div class="slot" data-f="5.7"><div data-t="5.7" data-fx="fade">一般特休</div></div></div>
+                <div class="row"><span>期間</span><div class="slot" data-f="7.1"><div data-t="7.1" data-fx="fade">11/30（1天）</div></div></div>
+                <div class="row"><span>時間</span><div class="slot" data-f="8.5"><div data-t="8.5" data-fx="fade">09:00 ~ 18:00</div></div></div>
+              </div></div></div></div>
+
+          <div data-s="5" data-t="0,12.8" data-fx="fade"><div class="zlab"><b>防重複的鑰匙</b></div>
+            <div class="svc"><div class="box keybox" data-t="4.6" data-fx="pop">
+                <svg viewBox="0 0 100 100" fill="none" stroke="#1a5c3a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"><circle cx="32" cy="50" r="18" fill="#ffe066"/><path d="M50 50h40M78 50v16M90 50v11"/></svg>
+                <div class="uuid" id="uuid"></div></div>
+              <div class="msgline" data-t="7.6" data-fx="up">內容一樣，鑰匙就一樣</div></div></div>
+
+          <div data-s="6" data-t="0" data-fx="fade"><div class="zlab"><b>LINE 部門群組</b></div>
+            <div class="svc"><div class="msg" data-t="7.8" data-fx="pop"><div class="ava">假</div><div><div class="from">請假通知機器人</div>
+              <div class="flex"><div class="flex-h">📅 今日請假通知<small>2026/11/30</small></div>
+              <div class="flex-b"><div class="sum">今日共 1 人請假</div><hr><b>👤 王小明</b>
+                <div class="row"><span>假別</span><div>一般特休</div></div><div class="row"><span>期間</span><div>11/30（1天）</div></div><div class="row"><span>時間</span><div>09:00 ~ 18:00</div></div>
+              </div></div></div></div></div></div>
+        </div>
+
+        <!-- 7 分岔 -->
+        <div class="lanes" data-s="7">
+          <div class="lane"><div class="if" data-t="3,16.6" data-fx="left"><b>今天放假</b>行事曆說不用上班</div><div class="wire" data-t="4,16.6" data-fx="grow"></div><div class="then" data-t="4.6,16.6" data-fx="fade"><b>安靜結束</b>不查假單，也不推播</div></div>
+          <div class="lane bad"><div class="if" data-t="7,16.6" data-fx="left"><b>請假系統連不上</b>重試之後還是失敗</div><div class="wire" data-t="8,16.6" data-fx="grow"></div><div class="then" data-t="8.6,16.6" data-fx="fade"><b>紅色警告卡片</b>只送到管理群組</div></div>
+          <div class="lane bad"><div class="if" data-t="11.4,16.6" data-fx="left"><b>LINE 額度用完</b>LINE 回 429，什麼都送不出去</div><div class="wire" data-t="12.4,16.6" data-fx="grow"></div><div class="then" data-t="13,16.6" data-fx="fade"><b>改寄 Email</b>換一條路通知管理者</div></div>
+        </div>
+
+        <!-- 8 收尾 -->
+        <div class="full center" data-s="8">
+          <div class="trio">
+            <div style="background:var(--marker)" data-t=".2" data-fx="up">你<small>用中文寫規則</small></div>
+            <div style="background:var(--ink);color:#fff" data-t="1.5" data-fx="up">Claude<small>把規則翻成指令</small></div>
+            <div style="background:var(--sky)" data-t="2.8" data-fx="up">雲端電腦<small>執行指令，送到 LINE</small></div>
+          </div>
+          <div class="mid" style="margin:0;color:var(--ink)" data-t="5" data-fx="fade">明天早上 8:55，再來一次</div>
+          <div style="height:120px"></div>
+        </div>
+      </div>
+      <button class="cover" id="cover" type="button"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg><b id="cover-t" style="font-weight:400">播放</b></span></button>
+    </div>
+
+    <div class="cap" id="cap"></div>
+
+    <div class="ctrl">
+      <button id="play" type="button" aria-label="播放"><svg viewBox="0 0 16 16" aria-hidden="true"><path id="ico" d="M3 1.5v13l11-6.5z"/></svg></button>
+      <div class="seek"><div class="rail" id="rail"></div><input id="seek" type="range" min="0" step="0.1" value="0" aria-label="播放進度"></div>
+      <span class="time" id="time"></span>
+      <div class="who" id="who" role="group" aria-label="旁白聲音"><button type="button" data-v="female" aria-pressed="true">女聲</button><button type="button" data-v="male" aria-pressed="false">男聲</button></div>
+      <button id="sound" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path id="waves"/></svg></button>
+      <button id="rate" type="button" aria-label="播放速度 1 倍">1×</button>
+      <button id="full" type="button">全螢幕</button>
+    </div>
+    <ol class="chaps" id="chaps"></ol>
+    <audio id="vo" src="play-female.m4a" preload="auto"></audio>
+  </div>
+
+  <div class="foot">
+    <p>「請假系統連不上」和「LINE 額度用完」是依 prompt 的規則推演。旁白是電腦合成的語音。</p>
+    <p style="margin-top:8px"><a href="index.html">看完整圖文版</a></p>
+    <details><summary>文字版旁白</summary><div id="script"></div></details>
+  </div>
+</div>
+
+<script>
+(function(){
+  /* c 的三個值：動畫時間的起點、字幕、配音實際需要的秒數。旁白比動畫長時，動畫會放慢來配合 */
+  var CH=[
+    {t:0,n:'開場',c:[[0,'每天早上，部門群組會自動收到一則請假通知。',5.3],[4,'背後沒有固定的程式，只有一段中文 prompt。',4.7]]},
+    {t:8,n:'時間到',c:[[0,'排定的時間是 8:55。看時鐘的是 Anthropic 的排程系統，Claude 這時還沒醒。',8.8],[6,'時間一到，排程系統開一台全新的雲端電腦，把 prompt 交給 Claude。',6.7],[11,'來看 11 月 30 日那次，它做了什麼。',4.4]]},
+    {t:22,n:'查行事曆',c:[[0,'第一條規則：先查行事曆，放假就不發。',4.6],[4,'Claude 把這句話寫成指令，去下載政府行事曆。',4.9],[8.4,'isHoliday 是 false，代表今天要上班，繼續往下。',5.7]]},
+    {t:36,n:'抓假單',c:[[0,'第二條規則：抓今天的請假資料。',4.3],[4.2,'連線斷了。prompt 寫了可以重試，所以它沒有放棄。',6],[8.6,'等 10 秒，再試一次。',4.8],[13.4,'這次成功了，今天有 1 個人請假。',4.7]]},
+    {t:54,n:'做卡片',c:[[0,'第三條規則：做成卡片訊息。',3.6],[3.2,'Claude 把資料一格一格，填進 prompt 給的範本。',5.8],[9,'範本固定，所以每天的卡片都長得一樣。',4.4]]},
+    {t:67,n:'防重複',c:[[0,'送出前，先用群組 ID 和卡片內容算出一把鑰匙。',5.6],[5.4,'內容一樣，鑰匙就一樣。24 小時內重複的鑰匙，LINE 不會再送一次。',8.2]]},
+    {t:80,n:'送出',c:[[0,'最後，帶著權杖和鑰匙，把卡片交給 LINE。',5.6],[5.6,'LINE 回 200，代表它收下了。',3.3],[8.8,'群組跳出通知。沒有人會發現，它曾經斷過一次線。',6.5]]},
+    {t:94,n:'出狀況時',c:[[0,'狀況不同，走的路也不同。',3.1],[3,'放假那天，查完行事曆就安靜結束。',4.3],[7,'請假系統連不上，就送紅色警告到管理群組。',5.1],[11.4,'LINE 額度用完，連警告都送不出去，所以改寄 Email。',5.6]]},
+    {t:111,n:'收尾',c:[[0,'你寫規則，Claude 翻成指令，雲端電腦去執行。',5],[5,'想自己做一個？完整圖文版裡有步驟和 prompt 範本。',6.9]]}
+  ];
+  /* 在區域之間移動的東西：章節、開始、秒數、起點、終點、文字、顏色 */
+  var PK=[
+    [1,9.2,1.1,'sheet','term','prompt','y'],
+    [2,2.4,1.4,'sheet','term','先查行事曆','y'],[2,6,1.1,'term','out','2026 年的行事曆？',''],[2,7.3,1.1,'out','term','全年資料','g'],
+    [3,.5,1.2,'sheet','term','抓請假資料','y'],[3,3.3,1.2,'term','out','11/30 誰請假？','stop'],[3,12.4,1,'term','out','11/30 誰請假？',''],[3,13.5,.9,'out','term','1 筆假單','g'],
+    [4,.3,1.2,'sheet','term','做成卡片','y'],[4,3.4,1,'term','out','王小明','y'],[4,4.8,1,'term','out','一般特休','y'],[4,6.2,1,'term','out','11/30（1天）','y'],[4,7.6,1,'term','out','09:00 ~ 18:00','y'],
+    [5,.2,1.1,'sheet','term','算出鑰匙','y'],
+    [6,.1,1.1,'sheet','term','推播到群組','y'],[6,4.2,1.3,'term','out','卡片＋權杖＋鑰匙',''],[6,5.6,.9,'out','term','200 收下了','g']
+  ];
+  var SEG=[],END=0;
+  CH.forEach(function(c,i){c.T=END;c.c.forEach(function(x,j){
+    var b=c.c[j+1]?c.t+c.c[j+1][0]:CH[i+1]?CH[i+1].t:c.t+9;
+    SEG.push({T:END,d:x[2],a:c.t+x[0],b:b});END=Math.round((END+x[2])*10)/10;
+  })});
+  /* 播放時間換成動畫時間 */
+  function warp(T){var s=SEG[0];SEG.forEach(function(g){if(T>=g.T) s=g});return s.a+(s.b-s.a)*clamp((T-s.T)/s.d)}
+  var KEY='cd852c15-a4dd-47ee-30b4-f3f141017d63';
+  var $=function(id){return document.getElementById(id)};
+  var stage=$('stage'),frame=$('frame'),player=$('player'),seek=$('seek'),cap=$('cap'),cover=$('cover'),vo=$('vo');
+  var calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  var clamp=function(x){return x<0?0:x>1?1:x};
+  var out3=function(x){return 1-Math.pow(1-x,3)};
+  var io=function(x){return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2};
+
+  /* 時間可寫成相對章節的秒數，或 @7 代表第 7 章開始 */
+  function when(tok,base){tok=tok.trim();return tok[0]==='@'?CH[+tok.slice(1)].t:base+parseFloat(tok)}
+  function baseOf(el){var s=el.closest('[data-s]');return CH[+s.dataset.s].t}
+  var items=[].map.call(stage.querySelectorAll('[data-t]'),function(el){
+    var b=baseOf(el),p=el.dataset.t.split(',');
+    return {el:el,a:when(p[0],b),z:p[1]?when(p[1],b):1e9,fx:el.dataset.fx||'fade'};
+  });
+  var slots=[].map.call(stage.querySelectorAll('[data-f]'),function(el){return {el:el,a:baseOf(el)+ +el.dataset.f}});
+  /* 打字效果：每個字先排好版，再依時間顯示，畫面不會跳動 */
+  var typed=[].map.call(stage.querySelectorAll('[data-type]'),function(el){
+    var p=el.dataset.type.split(','),chars=[],w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),n,list=[];
+    while(n=w.nextNode()) list.push(n);
+    list.forEach(function(n){
+      var f=document.createDocumentFragment();
+      Array.from(n.data).forEach(function(c){var s=document.createElement('span');s.textContent=c;s.className='gho';f.appendChild(s);chars.push(s)});
+      n.parentNode.replaceChild(f,n);
+    });
+    return {a:when(p[0],baseOf(el)),d:+p[1],chars:chars,k:0};
+  });
+  var packs=PK.map(function(p){var e=document.createElement('div');e.className='pk '+p[6];e.textContent=p[5];stage.appendChild(e);
+    return {el:e,a:CH[p[0]].t+p[1],d:p[2],from:p[3],to:p[4],stop:p[6]==='stop'}});
+  var rules=[].slice.call($('rules').children);
+  rules.forEach(function(li){li.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 22 22"><path d="M3 12l5.5 5.5L19 5"/></svg>')});
+  for(var i=0;i<12;i++) $('ticks').insertAdjacentHTML('beforeend','<line x1="100" y1="16" x2="100" y2="'+(i%3?23:29)+'" transform="rotate('+i*30+' 100 100)"/>');
+
+  var tall=false,A={};
+  function layout(){
+    var fs=document.fullscreenElement===player;
+    tall=innerWidth<=640&&innerHeight>innerWidth;
+    player.classList.toggle('tall',tall);
+    var W=tall?600:1280,H=tall?960:720;
+    var room=player.clientWidth-(fs?48:0);
+    var other=tall?170:(fs?250:270);
+    var w=Math.min(room,Math.max(280,innerHeight-other)*W/H);
+    if(tall) w=Math.min(room,Math.max(w,room*.86));
+    frame.style.width=w+'px';frame.style.height=w*H/W+'px';
+    stage.style.transform='scale('+w/W+')';
+    ['sheet','term','out'].forEach(function(id){var e=$(id);A[id]=[e.offsetLeft+e.offsetWidth/2,e.offsetTop+e.offsetHeight*(tall?.55:.62)]});
+    packs.forEach(function(p){p.w=p.el.offsetWidth;p.h=p.el.offsetHeight});
+    render();
+  }
+
+  var T=0,t=0,wait=0,voOff=false,on=false,last=0,rate=1,ended=false,capNow=null,chNow=-1;
+  function fxOf(fx,p){
+    if(calm&&fx!=='grow') return 'none';
+    var r=1-out3(p);
+    if(fx==='up') return 'translateY('+r*36+'px)';
+    if(fx==='left') return 'translateX('+-r*70+'px)';
+    if(fx==='right') return 'translateX('+r*70+'px)';
+    if(fx==='pop') return 'scale('+(1-r*.12)+')';
+    if(fx==='stamp') return 'rotate(-9deg) scale('+(1+r*.9)+')';
+    if(fx==='grow') return tall?'scaleY('+out3(p)+')':'scaleX('+out3(p)+')';
+    return 'none';
+  }
+  function render(){
+    t=warp(T);
+    items.forEach(function(o){
+      var p=clamp((t-o.a)/.55),q=clamp((t-o.z)/.35),op=out3(p)*(1-q);
+      o.el.style.visibility=op>0?'':'hidden';
+      o.el.style.opacity=op;o.el.style.transform=fxOf(o.fx,p);
+    });
+    typed.forEach(function(o){
+      var k=Math.round(clamp((t-o.a)/o.d)*o.chars.length);
+      if(k===o.k) return;
+      for(var i=Math.min(k,o.k);i<Math.max(k,o.k);i++) o.chars[i].className=i<k?'':'gho';
+      o.k=k;
+    });
+    slots.forEach(function(o){o.el.style.setProperty('--f',clamp((t-o.a)/.4))});
+    packs.forEach(function(o){
+      var x=(t-o.a)/o.d;
+      if(x<=0||x>=1.25||!A.term){o.el.style.visibility='hidden';return}
+      var e=io(clamp(x)),op=clamp(x/.15)*(1-clamp((x-1)/.25));
+      if(o.stop) e*=.56;
+      var f=A[o.from],g=A[o.to],y=f[1]+(g[1]-f[1])*e,xx=f[0]+(g[0]-f[0])*e;
+      if(!tall&&!calm) y-=Math.sin(Math.PI*e)*46;
+      xx=Math.max(8,Math.min((tall?600:1280)-o.w-8,xx-o.w/2));
+      o.el.style.visibility='visible';o.el.style.opacity=op;
+      o.el.style.background=o.stop&&x>.9?'var(--alert)':'';o.el.style.color=o.stop&&x>.9?'#fff':'';
+      o.el.style.transform='translate('+xx+'px,'+(y-o.h/2)+'px)';
+    });
+    /* 規則：輪到時畫上螢光筆，做完打勾 */
+    rules.forEach(function(li,i){
+      var a=i<5?CH[i+2].t:1e9,z=i<5?CH[i+3].t-.9:1e9;
+      li.style.setProperty('--h',out3(clamp((t-a-.2)/.8)));
+      li.style.setProperty('--c',clamp((t-z)/.4));
+    });
+    /* 時鐘：唸到「時間一到」時，剛好走到 8:55 整 */
+    var sec=52+8*clamp((t-CH[1].t)/5.8),whole=Math.floor(sec+1e-6);
+    $('digit').textContent=whole>=60?'08:55:00':'08:54:'+whole;
+    $('sh').setAttribute('transform','rotate('+whole*6+' 100 100)');
+    $('mh').setAttribute('transform','rotate('+(54+sec/60)*6+' 100 100)');
+    $('hh').setAttribute('transform','rotate('+(240+(54+sec/60)/2)+' 100 100)');
+    $('wait').style.transform='scaleX('+clamp((t-CH[3].t-8.8)/2.6)+')';
+    var h=t-CH[3].t;
+    $('rack').style.setProperty('--dot',h>13.3?'#2d9f6a':h>4.5&&h<11.4?'#b02a37':'#cfdbd4');
+    /* 鑰匙：亂數逐格停下來 */
+    var kp=clamp((t-CH[5].t-5)/2.2),n=Math.floor(kp*KEY.length),seed=Math.floor(t*18);
+    $('uuid').textContent=KEY.split('').map(function(c,i){return c==='-'||i<n?c:'0123456789abcdef'[(seed*7+i*13+seed*i)%16]}).join('');
+
+    /* 字幕與控制列 */
+    var ci=0;CH.forEach(function(c,i){if(t>=c.t) ci=i});
+    var line='';CH[ci].c.forEach(function(c){if(t>=CH[ci].t+c[0]) line=c[1]});
+    if(line!==capNow) cap.textContent=capNow=line;
+    if(ci!==chNow){chNow=ci;[].forEach.call($('chaps').querySelectorAll('button'),function(b,i){b.setAttribute('aria-current',i===ci)})}
+    [].forEach.call($('rail').children,function(r,i){var z=i+1<CH.length?CH[i+1].T:END;r.style.setProperty('--p',clamp((T-CH[i].T)/(z-CH[i].T)))});
+    seek.value=T;seek.setAttribute('aria-valuetext',fmt(T)+'，'+CH[ci].n);
+    $('time').textContent=on&&wait>.4?'載入配音…':fmt(T)+' / '+fmt(END);
+  }
+  function fmt(s){s=Math.floor(s+.001);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+  /* 畫面跟著配音走；配音載不到時，改用自己的時鐘繼續播 */
+  function tick(now){
+    if(!on) return;
+    var dt=Math.min(1,Math.max(0,now-last)/1000),step=dt*rate;last=now;
+    if(voOff) T+=step;
+    else if(vo.ended) T=Math.max(T+step,vo.duration);
+    else if(vo.paused||vo.seeking||vo.readyState<3){wait+=dt;if(wait>8) silent()}
+    else{
+      wait=0;T+=step;
+      var gap=vo.currentTime-T;
+      T=Math.abs(gap)>.25?vo.currentTime:T+gap*.1;
+    }
+    T=Math.min(END,T);
+    render();
+    if(T>=END){ended=true;set(false);return}
+    requestAnimationFrame(tick);
+  }
+  function silent(){voOff=true;wait=0;vo.pause();sound()}
+  function voice(){
+    if(voOff) return;
+    if(Math.abs(vo.currentTime-T)>.05) vo.currentTime=T;
+    var p=vo.play();
+    if(p) p.catch(function(e){if(e.name!=='AbortError') silent()});
+  }
+  function sound(){
+    var off=voOff||vo.muted,b=$('sound');
+    b.setAttribute('aria-label',voOff?'配音無法播放':vo.muted?'開啟聲音':'靜音');b.title=b.getAttribute('aria-label');
+    $('waves').setAttribute('d',off?'M15 9l6 6M21 9l-6 6':'M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13');
+  }
+  function set(v){
+    if(v&&T>=END) T=0;
+    if(v) ended=false;
+    var was=on,start=v&&!on;on=v;
+    $('ico').setAttribute('d',v?'M3 1.5h3.6v13H3zM9.4 1.5H13v13H9.4z':'M3 1.5v13l11-6.5z');
+    $('play').setAttribute('aria-label',v?'暫停':'播放');
+    cover.hidden=v||!(T===0||ended);
+    $('cover-t').textContent=ended?'再看一次':'播放';
+    if(start){wait=0;if(voOff&&!vo.error){voOff=false;sound()}voice();last=performance.now();requestAnimationFrame(tick)}
+    if(!v){
+      if(was&&!ended&&!voOff&&vo.readyState&&!vo.seeking) T=Math.min(END,vo.currentTime);
+      vo.pause();wait=0;render();
+    }
+  }
+  function go(x){
+    T=Math.max(0,Math.min(END,x));ended=T>=END;if(ended) on=false;
+    if(!voOff){vo.currentTime=T;if(on) voice()}
+    render();set(on);
+  }
+  /* 兩個聲音共用同一條時間軸，所以換聲音時位置不變 */
+  function pick(v){
+    [].forEach.call($('who').children,function(b){b.setAttribute('aria-pressed',b.dataset.v===v)});
+    var src='play-'+v+'.m4a';
+    if(vo.getAttribute('src')===src) return;
+    if(on&&!voOff&&vo.readyState&&!vo.seeking&&!vo.ended) T=vo.currentTime;
+    voOff=false;wait=0;vo.src=src;vo.currentTime=T;sound();
+    if(on) voice();
+    try{localStorage.setItem('play-voice',v)}catch(e){}
+  }
+  function mute(){if(voOff) return;vo.muted=!vo.muted;sound()}
+
+  seek.max=END;
+  CH.forEach(function(c,i){
+    var z=i+1<CH.length?CH[i+1].T:END,r=document.createElement('i');r.style.flex=(z-c.T)+' 0 0';$('rail').appendChild(r);
+    var li=document.createElement('li'),b=document.createElement('button');b.type='button';b.textContent=c.n;
+    b.addEventListener('click',function(){go(c.T);set(true)});li.appendChild(b);$('chaps').appendChild(li);
+    var p=document.createElement('p');p.textContent=c.n+'：'+c.c.map(function(x){return x[1]}).join('');$('script').appendChild(p);
+  });
+  $('play').addEventListener('click',function(){set(!on)});
+  frame.addEventListener('click',function(){set(!on)});
+  seek.addEventListener('input',function(){go(+seek.value)});
+  $('rate').addEventListener('click',function(){
+    var R=[1,1.5,2,.75];rate=R[(R.indexOf(rate)+1)%R.length];vo.defaultPlaybackRate=vo.playbackRate=rate;this.textContent=rate+'×';this.setAttribute('aria-label','播放速度 '+rate+' 倍')});
+  $('sound').addEventListener('click',mute);
+  $('who').addEventListener('click',function(e){if(e.target.dataset.v) pick(e.target.dataset.v)});
+  vo.addEventListener('loadedmetadata',function(){if(Math.abs(vo.currentTime-T)>.05) vo.currentTime=T});
+  vo.addEventListener('error',silent);
+  /* 拔耳機或按媒體鍵讓配音停下時，畫面也一起停 */
+  vo.addEventListener('pause',function(){if(on&&!vo.ended&&!voOff&&!vo.seeking&&vo.paused) set(false)});
+  if(!player.requestFullscreen) $('full').hidden=true;
+  $('full').addEventListener('click',function(){document.fullscreenElement?document.exitFullscreen():player.requestFullscreen()});
+  document.addEventListener('fullscreenchange',function(){$('full').textContent=document.fullscreenElement?'離開全螢幕':'全螢幕';layout()});
+  document.addEventListener('keydown',function(e){
+    if(e.ctrlKey||e.metaKey||e.altKey) return;
+    var tag=e.target.tagName;
+    if(e.key===' '&&tag!=='BUTTON'&&tag!=='SUMMARY'&&tag!=='A'){e.preventDefault();set(!on)}
+    if(e.key==='ArrowRight'){e.preventDefault();go(T+5)}
+    if(e.key==='ArrowLeft'){e.preventDefault();go(T-5)}
+    if(e.key==='m'||e.key==='M') mute();
+  });
+  addEventListener('resize',layout);
+  try{if(localStorage.getItem('play-voice')==='male') pick('male')}catch(e){}
+  sound();layout();set(false);
+  if(document.fonts) document.fonts.ready.then(layout);
+})();
+</script>
+</body>
+</html>

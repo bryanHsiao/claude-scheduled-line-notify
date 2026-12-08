@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一段 prompt 怎麼變成 LINE 群組通知｜Claude 排程任務逐步拆解</title>
+<meta name="description" content="用真實執行紀錄，拆解 Claude 排程任務怎麼每天早上查行事曆、抓請假資料、組卡片，再推播到 LINE 群組。">
+<meta property="og:title" content="一段 prompt 怎麼變成 LINE 群組通知">
+<meta property="og:description" content="Claude 排程任務逐步拆解：prompt 的每句話，變成了哪個指令，對方又回了什麼。">
+<meta property="og:type" content="article">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%231a5c3a'/%3E%3Cpath d='M8 10h16v10H15l-5 4v-4H8z' fill='%23ffe066'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Huninn&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f2f6f4; --card:#fff; --ink:#14231b; --soft:#4d5f55; --line:#cfdbd4;
+  --pine:#1a5c3a; --mint:#dcefe4; --marker:#ffe066; --marker-soft:#fff6cc;
+  --sky:#8fafd6; --sky-soft:#e1eaf5; --alert:#b02a37; --alert-soft:#fbe6e8;
+  --display:"Huninn","Noto Sans TC","Microsoft JhengHei",sans-serif;
+  --body:"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;
+  --mono:"IBM Plex Mono",Consolas,"Noto Sans TC",monospace;
+  color-scheme:light;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 1rem/1.85 var(--body)}
+a{color:var(--pine);text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--pine);outline-offset:3px;border-radius:6px}
+h1,h2,h3{font-family:var(--display);font-weight:400;line-height:1.35;margin:0;text-wrap:balance}
+h2{font-size:clamp(1.65rem,1.2rem + 1.9vw,2.4rem)}
+h3{font-size:clamp(1.25rem,1.1rem + .6vw,1.55rem)}
+p{margin:0}
+code{font-family:var(--mono);font-size:.88em;background:var(--mint);padding:.1em .38em;border-radius:5px;overflow-wrap:anywhere}
+mark{background:linear-gradient(transparent 52%,var(--marker) 52%);color:inherit;padding:0 .1em}
+.wrap{width:min(1120px,100% - 40px);margin-inline:auto}
+.lead{color:var(--soft);max-width:44em;margin-top:14px}
+
+/* 導覽 */
+.bar{position:sticky;top:0;z-index:10;background:var(--paper);border-bottom:1px solid var(--line)}
+.bar ul{display:flex;gap:6px;list-style:none;margin:0;padding:8px 0;overflow-x:auto;scrollbar-width:none}
+.bar a{display:block;white-space:nowrap;padding:6px 12px;border-radius:99px;text-decoration:none;color:var(--ink);font-size:.92rem}
+.bar a:hover{background:var(--mint)}
+
+/* 開場 */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:56px;align-items:center;padding:64px 0 72px}
+.hero h1{font-size:clamp(2.1rem,1.3rem + 3.6vw,3.7rem);line-height:1.28}
+.hero .lead{font-size:1.08rem}
+.watch{display:inline-flex;align-items:center;gap:12px;margin-top:26px;background:var(--pine);color:#fff;text-decoration:none;border-radius:99px;padding:10px 22px 10px 18px}
+.watch:hover{background:var(--ink)}
+.watch svg{width:16px;height:16px;fill:var(--marker)}
+
+/* LINE 聊天室示意 */
+.chat{background:var(--sky);border-radius:26px;padding:18px 16px 22px;min-height:290px}
+.chat-top{text-align:center;font-size:.84rem;color:#1b2f4a;margin-bottom:14px}
+.msg{display:grid;grid-template-columns:36px minmax(0,1fr);gap:9px}
+.ava{width:36px;height:36px;border-radius:50%;background:var(--pine);color:#fff;display:grid;place-items:center;font-family:var(--display)}
+.from{font-size:.78rem;color:#1b2f4a;line-height:1.4;margin-bottom:4px}
+.flex{background:#fff;border-radius:14px;overflow:hidden;max-width:270px;font-size:.9rem;line-height:1.6}
+.flex-h{background:#1a5c3a;color:#fff;padding:13px 16px;font-weight:700;font-size:1.02rem}
+.flex-h small{display:block;color:#cceedc;font-weight:400;font-size:.82rem}
+.flex-b{padding:14px 16px}
+.flex-b .sum{color:#1a5c3a;font-weight:700;font-size:.86rem}
+.flex-b hr{border:0;border-top:1px solid #e3e3e3;margin:10px 0}
+.flex-b dl{display:grid;grid-template-columns:2.6em 1fr;gap:3px 10px;margin:4px 0 0;font-size:.84rem}
+.flex-b dt{color:#6f6f6f}.flex-b dd{margin:0}
+.flex-ok{text-align:center;color:#1f7d51;font-weight:700;padding:6px 0}
+.flex.bad .flex-h{background:var(--alert)}
+.flex-btn{display:block;margin-top:12px;background:var(--alert);color:#fff;text-align:center;border-radius:7px;padding:6px}
+.stamp{font-size:.72rem;color:#1b2f4a;margin-top:4px}
+.quiet{color:#1b2f4a;text-align:center;padding:64px 12px;font-size:.95rem}
+
+section{padding:72px 0}
+section.tint{background:#fff;border-block:1px solid var(--line)}
+
+/* 角色 */
+.cast{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:34px 0 0;padding:0;list-style:none;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#fff}
+.cast li{padding:22px 22px 24px;border-left:1px solid var(--line)}
+.cast li:first-child{border-left:0}
+.cast b{display:block;font-family:var(--display);font-weight:400;font-size:1.2rem;margin:10px 0 4px}
+.cast p{font-size:.94rem;line-height:1.75;color:var(--soft)}
+.who{display:inline-block;font-size:.78rem;line-height:1.5;padding:2px 10px;border-radius:99px;white-space:nowrap}
+.who.you{background:var(--marker)}
+.who.plat{background:var(--sky-soft);color:#24466f}
+.who.ai{background:var(--ink);color:#fff}
+.who.ext{background:var(--mint);color:var(--pine)}
+.answer{margin-top:28px;max-width:46em;font-size:1.05rem}
+
+/* 情境路線圖 */
+.tabs{display:flex;flex-wrap:wrap;gap:10px;margin:28px 0 30px}
+.tabs button{font:inherit;font-size:.95rem;line-height:1.5;text-align:left;cursor:pointer;background:#fff;color:var(--ink);border:1.5px solid var(--line);border-radius:14px;padding:10px 16px}
+.tabs button small{display:block;color:var(--soft);font-size:.8rem}
+.tabs button:hover{border-color:var(--pine)}
+.tabs button[aria-pressed=true]{background:var(--pine);border-color:var(--pine);color:#fff}
+.tabs button[aria-pressed=true] small{color:#cceedc}
+.map{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:44px;align-items:start}
+.route{list-style:none;margin:0;padding:0}
+.stop{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 232px;gap:0 34px;padding:0 0 16px 34px;transition:opacity .3s}
+.stop::before{content:"";position:absolute;left:9px;top:24px;bottom:-24px;width:4px;background:var(--line);transition:background .3s}
+.stop:last-child::before{display:none}
+.stop::after{content:"";position:absolute;left:-2px;top:17px;width:26px;height:26px;border-radius:50%;background:var(--paper);border:4px solid var(--line);transition:border-color .3s,background .3s}
+.node{background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:12px 16px}
+.node b,.exit b{font-weight:700}
+.node .who{float:right;margin-left:10px}
+.note{font-size:.92rem;line-height:1.7;color:var(--soft)}
+.exit{position:relative;align-self:center;border:1.5px dashed var(--line);border-radius:14px;padding:9px 14px;font-size:.88rem;line-height:1.6;color:var(--soft);background:var(--paper)}
+.exit::before{content:"";position:absolute;right:100%;top:50%;width:34px;border-top:2px dashed var(--line)}
+.stop.on::after{border-color:var(--pine);background:var(--marker)}
+.stop.on.go::before{background:var(--pine)}
+.stop.on .node{border-color:var(--pine)}
+.stop.skip .node{opacity:.62}
+.exit.on{border:2px solid var(--pine);background:var(--mint);color:var(--ink)}
+.exit.on::before{border-top:3px solid var(--pine)}
+.exit.on.bad{border-color:var(--alert);background:var(--alert-soft)}
+.exit.on.bad::before{border-color:var(--alert)}
+.result{position:sticky;top:76px}
+.result>p{font-size:.9rem;color:var(--soft);margin-top:12px;line-height:1.7}
+
+/* 步驟 */
+.steps{margin-top:20px}
+.step{padding:44px 0;border-top:1px solid var(--line)}
+.step:first-child{border-top:0}
+.step-h{display:grid;grid-template-columns:64px minmax(0,1fr);gap:20px;align-items:start}
+.num{width:56px;height:56px;border-radius:50%;background:var(--pine);color:#fff;font:400 1.5rem/56px var(--display);text-align:center}
+.step-h .who{margin-bottom:6px}
+.step-h p{margin-top:10px;max-width:46em}
+.trans{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,9fr);gap:18px;margin:24px 0 0 84px}
+.trans.one{grid-template-columns:minmax(0,1fr)}
+.pane{min-width:0}
+.pane h4{margin:0 0 7px;font-size:.88rem;font-weight:700}
+.said{background:var(--marker-soft);border-radius:14px;padding:16px 18px;border:1.5px solid var(--marker);font-size:.96rem}
+.said ul{margin:6px 0 0;padding-left:1.2em}
+pre{margin:0;font:400 .81rem/1.75 var(--mono);scrollbar-width:thin;white-space:pre;overflow-x:auto;border-radius:14px;padding:16px 18px;tab-size:2}
+pre.run{background:var(--ink);color:#e6f1ea}
+pre.run i{font-style:normal;color:#93ad9f}
+pre.run em{font-style:normal;color:var(--marker)}
+pre.back{background:#fff;border:1.5px solid var(--line);margin:0}
+.back-h{margin-top:16px!important}
+.why{margin:20px 0 0 84px;max-width:48em;padding-left:18px;border-left:4px solid var(--line)}
+.why b{display:block}
+.why+.why{margin-top:14px}
+
+/* 時間條 */
+.timebar{margin:24px 0 0 84px}
+.timebar .track{display:flex;gap:2px;height:40px}
+.timebar .track span{border-radius:5px;min-width:6px}
+.timebar ul{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;font-size:.9rem;line-height:1.6}
+.timebar li b{display:block;font-size:1.1rem}
+.timebar li::before{content:"";display:block;width:26px;height:6px;border-radius:3px;background:var(--c);margin-bottom:6px}
+.cap{font-size:.86rem;color:var(--soft);margin-top:12px}
+
+/* 鑰匙實驗 */
+.lab{margin:20px 0 0 84px;background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:20px}
+.lab fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px 22px}
+.lab legend{font-weight:700;padding:0;margin-bottom:6px}
+.lab label{cursor:pointer}
+.lab input{accent-color:var(--pine);width:1.05em;height:1.05em;vertical-align:-.12em}
+.lab output{display:block;font:500 clamp(.82rem,.6rem + 1vw,1.15rem)/1.6 var(--mono);background:var(--mint);border-radius:10px;padding:10px 14px;margin-top:14px;overflow-wrap:anywhere}
+
+/* 表格 */
+.tbl{overflow-x:auto;margin-top:28px;border:1px solid var(--line);border-radius:16px;background:#fff}
+table{border-collapse:collapse;width:100%;min-width:680px;font-size:.95rem;line-height:1.7}
+th,td{text-align:left;vertical-align:top;padding:14px 18px;border-top:1px solid var(--line)}
+thead th{border-top:0;background:var(--mint);font-weight:700}
+tbody th{font-weight:700;white-space:nowrap}
+
+.hist{list-style:none;margin:30px 0 0;padding:0}
+.hist li{display:grid;grid-template-columns:120px minmax(0,1fr);gap:20px;padding:18px 0;border-top:1px solid var(--line)}
+.hist time{font-family:var(--display);font-size:1.15rem;color:var(--pine)}
+.hist p{color:var(--soft);max-width:46em}
+
+.traps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 48px;margin-top:34px}
+.traps h3{font-size:1.22rem;margin-bottom:8px}
+.traps p+p{margin-top:8px}
+.prep{margin:24px 0 0;padding-left:1.4em;max-width:48em}
+.prep li{margin:10px 0;padding-left:6px}
+.prep li::marker{color:var(--pine);font-family:var(--display)}
+
+.copybox{position:relative;margin-top:26px}
+.copybox pre{background:var(--marker-soft);border:1.5px solid var(--marker);white-space:pre-wrap;overflow-wrap:anywhere;padding-top:60px}
+.copybox button{position:absolute;right:14px;top:14px;font:inherit;font-size:.88rem;border:0;border-radius:99px;background:var(--ink);color:#fff;padding:6px 16px;cursor:pointer}
+.copybox button:hover{background:var(--pine)}
+details{margin-top:28px}
+summary{cursor:pointer;font-weight:700;padding:10px 0}
+details pre{max-height:560px;overflow:auto}
+footer{padding:40px 0 64px;font-size:.9rem;color:var(--soft)}
+footer ul{padding-left:1.2em;margin:8px 0 0}
+
+@media (max-width:980px){
+  .hero{grid-template-columns:1fr;gap:36px;padding:44px 0 56px}
+  .hero .chat{max-width:380px;min-height:0}
+  .cast{grid-template-columns:1fr 1fr}
+  .cast li:nth-child(3){border-left:0}
+  .cast li:nth-child(n+3){border-top:1px solid var(--line)}
+  .map{grid-template-columns:1fr}
+  .result{position:static;max-width:380px;grid-row:1}
+  .result .chat{min-height:0}
+  .trans{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  .wrap{width:calc(100% - 32px)}
+  section{padding:52px 0}
+  .cast{grid-template-columns:1fr}
+  .cast li{border-left:0;border-top:1px solid var(--line)}
+  .cast li:first-child{border-top:0}
+  .tabs{display:grid;grid-template-columns:1fr 1fr}
+  .tabs button{padding:10px 12px}
+  .stop{grid-template-columns:1fr;gap:8px}
+  .exit{margin-left:22px}
+  .exit::before{width:20px}
+  .step-h{grid-template-columns:44px minmax(0,1fr);gap:14px}
+  .num{width:44px;height:44px;line-height:44px;font-size:1.2rem}
+  .trans,.why,.timebar,.lab{margin-left:0}
+  .timebar ul{grid-template-columns:1fr 1fr}
+  .hist li{grid-template-columns:1fr;gap:2px}
+  .traps{grid-template-columns:1fr}
+  .quiet{padding:30px 12px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<nav class="bar" aria-label="頁面章節"><div class="wrap"><ul>
+  <li><a href="#idea">先懂原理</a></li>
+  <li><a href="#map">流程圖</a></li>
+  <li><a href="#steps">逐步拆解</a></li>
+  <li><a href="#prompt">prompt 怎麼寫</a></li>
+  <li><a href="#traps">容易踩的坑</a></li>
+  <li><a href="#diy">自己做一個</a></li>
+</ul></div></nav>
+
+<header class="wrap hero">
+  <div>
+    <h1>一段 prompt，<br>怎麼變成群組裡的一則 LINE 通知</h1>
+    <p class="lead">每天早上 8:55，Claude 會自己醒來，確認今天要不要上班，去請假系統抓資料，做成卡片，推到 LINE 群組。這套流程沒有部署主機，也沒有一支固定的程式，只有一段用中文寫的 prompt。這一頁把中間發生的每件事攤開來看。</p>
+    <a class="watch" href="play.html"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13l11-6.5z"/></svg>看 2 分鐘動畫版</a>
+  </div>
+  <div class="chat" role="img" aria-label="LINE 群組示意圖：機器人送出今日請假通知卡片，內容是今日共 1 人請假，王小明，一般特休">
+    <div class="chat-top">部門群組</div>
+    <div class="msg"><div class="ava">假</div><div>
+      <div class="from">請假通知機器人</div>
+      <div class="flex"><div class="flex-h">📅 今日請假通知<small>2026/11/30</small></div>
+        <div class="flex-b"><div class="sum">今日共 1 人請假</div><hr><b>👤 王小明</b>
+          <dl><dt>假別</dt><dd>一般特休</dd><dt>期間</dt><dd>11/30（1天）</dd><dt>時間</dt><dd>09:00 ~ 18:00</dd></dl></div></div>
+    </div></div>
+  </div>
+</header>
+
+<main>
+<section id="idea" class="tint"><div class="wrap">
+  <h2>先懂原理：Claude 不會傳 LINE，但它會寫指令</h2>
+  <p class="answer">語言模型本身只會產生文字。能把訊息送出去，是因為排程任務給了它一台可以執行指令的雲端電腦。Claude 讀完 prompt，<mark>把中文規則翻成指令</mark>，電腦執行後把結果交還給它，它再決定下一步。LINE 那端收到的，就是一個普通的 HTTP 請求。</p>
+  <ul class="cast">
+    <li><span class="who you">你</span><b>寫規則的人</b><p>把要查什麼、怎麼判斷、送到哪裡、失敗怎麼辦，寫成一段 prompt。只寫一次。</p></li>
+    <li><span class="who plat">平台</span><b>排程器與沙盒</b><p>平台指 Anthropic 的雲端服務。它的排程器負責看時鐘，時間一到就開一台乾淨的雲端電腦，把 prompt 交給 Claude。你的電腦關機也不影響。</p></li>
+    <li><span class="who ai">Claude</span><b>做判斷、寫指令</b><p>讀 prompt、當場寫出 curl 或 Python、看執行結果，再決定要繼續、重試還是停下來。</p></li>
+    <li><span class="who ext">外部服務</span><b>三個 API</b><p>行事曆資料、公司請假系統、LINE Messaging API。它們只認得請求，不知道另一頭是 AI。</p></li>
+  </ul>
+</div></section>
+
+<section id="map"><div class="wrap">
+  <h2>流程圖：換個情境，看它走哪條路</h2>
+  <p class="lead">同一段 prompt，每天遇到的狀況不同，走的路就不同。前三個情境是真實發生過的，後兩個是依照 prompt 的規則推演。</p>
+  <div class="tabs" role="group" aria-label="選擇情境">
+    <button type="button" data-s="none" aria-pressed="true">上班日，沒人請假<small>12/8（二）實際紀錄</small></button>
+    <button type="button" data-s="one" aria-pressed="false">有人請假，連線斷一次<small>11/30（一）實際紀錄</small></button>
+    <button type="button" data-s="off" aria-pressed="false">今天放假<small>12/6（日）實際紀錄</small></button>
+    <button type="button" data-s="bad" aria-pressed="false">請假系統整個連不上<small>依規則推演</small></button>
+    <button type="button" data-s="quota" aria-pressed="false">LINE 額度用完<small>依規則推演</small></button>
+  </div>
+  <div class="map">
+    <ol class="route" id="route">
+      <li class="stop on go" data-k="fire"><div class="node"><span class="who plat">平台</span><b>8:55 排程觸發</b><p class="note"></p></div></li>
+      <li class="stop on go" data-k="box"><div class="node"><span class="who plat">平台</span><b>開沙盒，交付 prompt</b><p class="note"></p></div></li>
+      <li class="stop on go" data-k="cal"><div class="node"><span class="who ai">Claude</span><b>今天要上班嗎？</b><p class="note"></p></div>
+        <div class="exit" data-e="cal"><b>放假</b>：直接結束，不查也不推</div></li>
+      <li class="stop on go" data-k="api"><div class="node"><span class="who ai">Claude</span><b>抓今天的請假資料</b><p class="note"></p></div>
+        <div class="exit bad" data-e="api"><b>重試 3 次仍失敗</b>：改推紅色警告到管理群組</div></li>
+      <li class="stop on go" data-k="flex"><div class="node"><span class="who ai">Claude</span><b>組成卡片訊息</b><p class="note"></p></div></li>
+      <li class="stop on go" data-k="key"><div class="node"><span class="who ai">Claude</span><b>算出防重複的鑰匙</b><p class="note"></p></div></li>
+      <li class="stop on go" data-k="push"><div class="node"><span class="who ai">Claude</span><b>呼叫 LINE 推播</b><p class="note"></p></div>
+        <div class="exit bad" data-e="push"><b>額度用完、權杖失效</b>：改寄 Email<br><b>5xx 或斷線</b>：改推紅色警告到管理群組</div></li>
+      <li class="stop on go" data-k="line"><div class="node"><span class="who ext">LINE</span><b>送進群組</b><p class="note"></p></div></li>
+      <li class="stop on" data-k="log"><div class="node"><span class="who ai">Claude</span><b>寫下執行紀錄</b><p class="note"></p></div></li>
+    </ol>
+    <div class="result" aria-live="polite">
+      <div class="chat" id="chat"></div>
+      <p id="chat-cap"></p>
+    </div>
+  </div>
+</div></section>
+
+<section id="steps" class="tint"><div class="wrap">
+  <h2>逐步拆解：你寫的話，變成了什麼指令</h2>
+  <p class="lead">黃色是 prompt 裡的規則，深色是 Claude 當天寫出來執行的指令，白色是對方的回應。主要以 12 月 8 日那次為例。</p>
+  <div class="steps">
+
+  <article class="step">
+    <div class="step-h"><div class="num">1</div><div><span class="who plat">平台</span><h3>時間到，排程器按下開始</h3>
+      <p>排程設定和 prompt 都存在 Claude 的雲端。負責看時鐘的是平台的排程器，這時候 Claude 還沒有醒來。</p></div></div>
+    <div class="trans">
+      <div class="pane"><h4>你在介面上的設定</h4><div class="said">重複頻率：每天 上午 8:55<br>權限：自動（執行時不用逐一詢問）</div></div>
+      <div class="pane"><h4>平台實際存下的內容</h4><pre class="run"><em>CRON_TZ=Asia/Taipei 55 8 * * *</em>
+<i># 時區    台北
+# 55 8    8 點 55 分
+# * * *   每天、每月、不限星期幾</i></pre>
+      <h4 class="back-h">12/8 的觸發時間</h4><pre class="back">08:55:34（台灣時間）</pre></div>
+    </div>
+    <div class="why"><b>為什麼是「每天」，不是「週一到週五」？</b>cron 只懂星期，不懂國定假日和補班。所以排程每天都叫醒 Claude，要不要發交給下一關的行事曆判斷。</div>
+    <div class="why"><b>不會準到秒</b>歷史紀錄裡的開始時間落在 8:55 到 8:56。需要秒級準時的工作不適合這種做法。</div>
+  </article>
+
+  <article class="step">
+    <div class="step-h"><div class="num">2</div><div><span class="who plat">平台</span><h3>開一台乾淨的電腦，把 prompt 交進去</h3>
+      <p>每次執行都是全新的對話和全新的沙盒。Claude 不記得昨天發過什麼，所以網址、格式、判斷規則都必須完整寫在 prompt 裡。</p></div></div>
+    <div class="timebar">
+      <div class="track" role="img" aria-label="47 秒的時間分配：開機 3 秒，思考與寫程式 15 秒，執行 27 秒，寫總結 2 秒">
+        <span style="flex:2.95;background:#8fafd6"></span><span style="flex:14.75;background:#14231b"></span><span style="flex:27.49;background:#1a5c3a"></span><span style="flex:1.98;background:#e0b400"></span></div>
+      <ul>
+        <li style="--c:#8fafd6"><b>3 秒</b>配置沙盒、啟動 Claude</li>
+        <li style="--c:#14231b"><b>15 秒</b>讀 prompt，寫出程式</li>
+        <li style="--c:#1a5c3a"><b>27 秒</b>執行程式，包含兩次失敗後的等待</li>
+        <li style="--c:#e0b400"><b>2 秒</b>看結果，寫總結</li>
+      </ul>
+      <p class="cap">11/12 的執行紀錄，從收到 prompt 到寫完總結約 47 秒。當時的 prompt 還沒有查行事曆和防重複這兩步。</p>
+    </div>
+  </article>
+
+  <article class="step">
+    <div class="step-h"><div class="num">3</div><div><span class="who ai">Claude</span><h3>進入「想一步、做一步、看結果」的循環</h3>
+      <p>這是整件事的核心。Claude 不會一口氣跑完，它每執行一個指令就停下來看回應，再決定下一步。12/8 那天總共執行了三個指令。</p></div></div>
+    <div class="trans one"><div class="pane"><h4>12/8 的執行軌跡</h4><pre class="back">讀完 prompt
+  → 指令 1  下載行事曆，找出今天那一筆
+  ← 結果    isHoliday: False
+判斷：上班日，繼續
+  → 指令 2  呼叫請假系統 API
+  ← 結果    200，leaves 是空的
+判斷：沒人請假，用 A 版卡片
+  → 指令 3  組卡片、算鑰匙、推播到 LINE
+  ← 結果    HTTP 200
+判斷：成功，不用走失敗流程，寫總結</pre></div></div>
+    <div class="why"><b>跟傳統程式差在哪？</b>傳統程式的每個分支都要先寫好。這裡的分支寫在中文規則裡，由 Claude 看到實際結果後套用。</div>
+  </article>
+
+  <article class="step">
+    <div class="step-h"><div class="num">4</div><div><span class="who ai">Claude</span><h3>第一道條件：今天要不要發</h3>
+      <p>先下載政府行政機關辦公日曆，找到今天那一筆，看 <code>isHoliday</code> 是真是假。</p></div></div>
+    <div class="trans">
+      <div class="pane"><h4>prompt 裡的規則</h4><div class="said">用台灣時區取得今天日期，下載當年度的辦公日曆。<ul><li>isHoliday 為 true：不要呼叫 API、不要推播，直接結束。</li><li>isHoliday 為 false：上班日，繼續。</li><li>下載失敗或找不到：改用星期判斷。</li></ul></div></div>
+      <div class="pane"><h4>Claude 執行的指令</h4><pre class="run"><i># 取得台灣今天的日期</i>
+TZ=<em>Asia/Taipei</em> date '+%Y%m%d %Y/%m/%d %u'
+
+<i># 下載行事曆，最多等 20 秒，失敗隔 5 秒再試</i>
+for i in 1 2 3; do
+  curl -s -m <em>20</em> -o cal.json -w '%{http_code}\n' \
+    https://raw.githubusercontent.com/ruyut/TaiwanCalendar/master/data/2026.json \
+    &amp;&amp; break
+  sleep <em>5</em>
+done
+
+<i># 挑出今天那一筆</i>
+python3 -c "import json
+d = json.load(open('cal.json'))
+print([x for x in d if x['date'] == '20261208'])"</pre>
+      <h4 class="back-h">回應</h4><pre class="back">20261208 2026/12/08 2
+200
+[{'date': '20261208', 'week': '二', 'isHoliday': False, 'description': ''}]</pre></div>
+    </div>
+    <div class="why"><b>放假那天長什麼樣子？</b>12/6 週日只執行了這一個指令就結束，紀錄寫著「今日放假（週末），不推播」。請假系統和 LINE 都沒有被呼叫。</div>
+    <div class="why"><b>沙盒不是什麼網站都連得到</b>加這一步時，原本想用的另一個下載點被沙盒的網路代理擋下，回了 403，測試後才改用現在這個網址。新增資料來源時，要先在沙盒裡試連一次。</div>
+  </article>
+
+  <article class="step">
+    <div class="step-h"><div class="num">5</div><div><span class="who ai">Claude</span><h3>抓資料，連不上就重試</h3>
+      <p>帶著帳號密碼呼叫公司的請假系統 API，拿回今天的假單。這個 API 必須能從外網連到，因為沙盒不在公司內網。</p></div></div>
+    <div class="trans">
+      <div class="pane"><h4>prompt 裡的規則</h4><div class="said"><ul style="margin-top:0"><li>Method: GET</li><li>URL: …/leaveToday?today=今天日期</li><li>Header: Authorization: Basic …</li><li>Timeout: 30 秒</li><li>若失敗最多重試 3 次，每次間隔 10 秒</li></ul></div></div>
+      <div class="pane"><h4>Claude 執行的指令</h4><pre class="run"><i># 第一次加上重試 3 次，所以是 1 2 3 4</i>
+for i in <em>1 2 3 4</em>; do
+  code=$(curl -s -m <em>30</em> -o leave.json -w '%{http_code}' \
+    -H 'Authorization: Basic ••••••••' \
+    'https://hr.example.com/api/leaveToday?today=2026/12/08')
+  echo "try $i: $code"
+  [ "$code" = 200 ] &amp;&amp; break
+  [ $i -lt 4 ] &amp;&amp; sleep <em>10</em>
+done
+head -c 3000 leave.json</pre>
+      <h4 class="back-h">12/8 的回應：一次成功，沒人請假</h4><pre class="back">try 1: 200
+{"date":"2026-12-08","leaves": []}</pre>
+      <h4 class="back-h">11/30 的回應：第一次斷線，第二次成功</h4><pre class="back">try 1: 000
+try 2: 200
+{"date":"2026-11-30","leaves":[{"name":"王小明","type":"一般特休",
+ "startDate":"2026/11/30","endDate":"2026/11/30",
+ "startTime":"09:00","endTime":"18:00","duration":"1天"}]}</pre></div>
+    </div>
+    <div class="why"><b>000 是什麼？</b>curl 用 000 表示連 HTTP 回應都沒拿到，例如連線被中斷。11/12 那次連續斷了兩次，第三次才成功。沒有重試這條規則，那兩天就會漏發。</div>
+  </article>
+
+  <article class="step">
+    <div class="step-h"><div class="num">6</div><div><span class="who ai">Claude</span><h3>把資料填進卡片範本</h3>
+      <p>LINE 的卡片叫 Flex Message，是一份描述版面的 JSON。prompt 裡直接附上範本和填空規則，所以每天的樣子都一致。</p></div></div>
+    <div class="trans">
+      <div class="pane"><h4>prompt 裡的規則</h4><div class="said"><ul style="margin-top:0"><li>同一人有多筆假單，只算 1 人。</li><li>沒人請假用 A 版，有人請假用 B 版。</li><li>起訖同一天只寫一個日期，跨天寫「11/28 ~ 11/30」。</li><li>時數是「0小時」就不顯示括號。</li><li>沒有起訖時間就寫「全天」。</li></ul></div></div>
+      <div class="pane"><h4>Claude 寫出的 Python（A 版）</h4><pre class="run">t = "2026/12/08"
+msg = {
+  "type": "flex",
+  "altText": f"📋 今日請假通知（{t}）：無人請假",
+  "contents": {
+    "type": "bubble",
+    "header": { "backgroundColor": <em>"#1a5c3a"</em>, <i>…標題與日期…</i> },
+    "body":   { <i>…</i> "text": <em>"✅ 今日無人請假"</em> <i>…</i> }
+  }
+}</pre></div>
+    </div>
+    <div class="why"><b>altText 是給誰看的？</b>卡片無法直接顯示的地方會改用這行文字，例如手機的推播通知和聊天列表。</div>
+  </article>
+
+  <article class="step">
+    <div class="step-h"><div class="num">7</div><div><span class="who ai">Claude</span><h3>算一把鑰匙，避免同一則發兩次</h3>
+      <p>除了排程，我也能從自己的電腦手動補發。萬一兩邊都成功，群組就會收到兩則。做法是用「群組 ID＋訊息內容」算出一組固定的 UUID，放在 <code>X-Line-Retry-Key</code> 標頭一起送出。</p></div></div>
+    <div class="trans">
+      <div class="pane"><h4>prompt 裡的規則</h4><div class="said">seed ＝ 群組 ID ＋ "::" ＋ 訊息的 JSON 字串。取 SHA-256 的前 32 個字元，拆成 8-4-4-4-12 的 UUID 格式。</div></div>
+      <div class="pane"><h4>Claude 寫出的 Python</h4><pre class="run">c = json.dumps(msg, ensure_ascii=False, separators=(',', ':'))
+h = hashlib.<em>sha256</em>((gid + "::" + c).encode()).hexdigest()
+print(f"{h[0:8]}-{h[8:12]}-{h[12:16]}-{h[16:20]}-{h[20:32]}")</pre></div>
+    </div>
+    <div class="lab">
+      <fieldset><legend>試試看：內容一變，鑰匙就變</legend>
+        <label><input type="radio" name="k" value="none" checked> 無人請假</label>
+        <label><input type="radio" name="k" value="one"> 王小明請假 1 天</label>
+        <label><input type="radio" name="k" value="two"> 又多了陳大文</label></fieldset>
+      <output id="key">b25b53c6-3ee3-47e5-39c5-abf48ebaa8ca</output>
+      <p class="cap">用同一套演算法在你的瀏覽器裡即時計算，群組 ID 是假的。切回同一個選項，會得到一模一樣的鑰匙。</p>
+    </div>
+    <div class="why"><b>LINE 收到重複的鑰匙會怎樣？</b>24 小時內，已經成功過的鑰匙再送一次，LINE 會回 <code>409</code>，並且不再發送。我拿 12/8 的資料驗算過，本機補發程式和雲端 Claude 算出來的鑰匙完全相同。</div>
+  </article>
+
+  <article class="step">
+    <div class="step-h"><div class="num">8</div><div><span class="who ai">Claude</span><h3>真正送出的那一刻</h3>
+      <p>一個 POST 請求，帶三樣東西：證明你是這個機器人的權杖、要送到哪個群組、訊息內容。</p></div></div>
+    <div class="trans">
+      <div class="pane"><h4>prompt 裡的規則</h4><div class="said"><ul style="margin-top:0"><li>POST 到 LINE 的 push API</li><li>帶上權杖與 Retry Key</li><li>to 填主群組 ID</li><li>回 409：已經送過，視為成功</li><li>回 429 或其他 4xx：寄 Email</li><li>回 5xx 或斷線：推警告卡片</li></ul></div></div>
+      <div class="pane"><h4>Claude 執行的指令</h4><pre class="run">curl -s -m 30 -w '\nHTTP %{http_code}\n' \
+  -X POST <em>https://api.line.me/v2/bot/message/push</em> \
+  -H 'Authorization: Bearer ••••••••' \
+  -H 'Content-Type: application/json' \
+  -H "X-Line-Retry-Key: $K" \
+  --data-binary @body.json
+
+<i># body.json
+# { "to": "C0000…（群組 ID）", "messages": [ 卡片 ] }</i></pre>
+      <h4 class="back-h">回應</h4><pre class="back">{"sentMessages":[{"id":"…","quoteToken":"…"}]}
+HTTP 200</pre></div>
+    </div>
+    <div class="why"><b>200 代表什麼？</b>代表 LINE 收下了請求。接下來送到每個人的手機，就是 LINE 的工作，Claude 不會知道誰讀了。</div>
+  </article>
+
+  <article class="step">
+    <div class="step-h"><div class="num">9</div><div><span class="who ai">Claude</span><h3>寫下今天做了什麼</h3>
+      <p>最後 Claude 用一段文字總結，留在排程任務的歷史記錄裡。點開任何一天，都能看到當時的每個指令和回應。這就是除錯用的 log。</p></div></div>
+    <div class="trans one"><div class="pane"><h4>12/8 的總結（節錄）</h4><pre class="back" style="white-space:pre-wrap">行事曆：台灣行事曆有抓到，今天是一般上班日，所以照常執行。
+請假資料：API 第一次呼叫就成功，今天沒有人請假。
+推播：主群組收到「今日無人請假」的通知，LINE 回傳 200。
+錯誤通知：這次沒有失敗，所以沒有發到測試群組。</pre></div></div>
+  </article>
+
+  <article class="step">
+    <div class="step-h"><div class="num" style="background:var(--alert)">!</div><div><span class="who ai">Claude</span><h3>備案：失敗了要讓人知道</h3>
+      <p>請假系統重試後還是連不上，或 LINE 回 5xx、斷線時，改送一張紅色卡片到管理群組，上面有錯誤原因、補發步驟和重跑按鈕。一般同事不會看到。</p><p>額度用完（429）或權杖失效（401）時，同一個機器人連警告也送不出去，所以改用 Gmail 連接器寄信給管理者。警告卡片自己沒送成功時，也會寄信。</p></div></div>
+    <div class="why"><b>失敗通知為什麼不帶鑰匙？</b>帶了鑰匙，內容相同的警告 24 小時內只會送一次。警告寧可重複，也不要漏掉。</div>
+  </article>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>同一段 prompt，每次寫出的程式都不一樣</h2>
+  <p class="lead">prompt 比較像規格書。Claude 每次都照規格重新寫一遍，寫法會變，結果要一致。</p>
+  <div class="tbl" tabindex="0" role="region" aria-label="三次執行的寫法比較"><table>
+    <thead><tr><th>日期</th><th>Claude 怎麼做</th><th>遇到什麼</th><th>結果</th></tr></thead>
+    <tbody>
+      <tr><th>11/11</th><td>寫一支 <code>run.py</code>，抓資料到推播一次做完</td><td>順利，23 秒結束</td><td>推播成功，1 人請假</td></tr>
+      <tr><th>11/30</th><td>拆成幾個指令，一步一步來</td><td>查行事曆的第一個指令被自動模式的安全檢查擋下，重新執行後通過；請假系統也斷線一次</td><td>推播成功，1 人請假</td></tr>
+      <tr><th>12/8</th><td>三個指令：curl 抓資料，Python 組卡片</td><td>順利</td><td>推播成功，無人請假</td></tr>
+    </tbody></table></div>
+  <p class="lead">好處是遇到小狀況會自己繞過去。代價是它不像固定程式那樣每次都走同一條路，所以重要的規則要寫死在 prompt 裡，不要留給它猜。</p>
+</div></section>
+
+<section id="prompt" class="tint"><div class="wrap">
+  <h2>這段 prompt 為什麼有效</h2>
+  <p class="lead">它寫得像一份交接文件：一個完全不知道背景的人，照著做也能完成。</p>
+  <div class="tbl" tabindex="0" role="region" aria-label="prompt 的組成"><table>
+    <thead><tr><th>寫了什麼</th><th>prompt 裡的例子</th><th>少了它會怎樣</th></tr></thead>
+    <tbody>
+      <tr><th>明確的步驟順序</th><td>步驟 0、1、2、2.5、3、4</td><td>可能先抓資料才發現今天放假</td></tr>
+      <tr><th>條件與結果成對</th><td>「isHoliday 為 true，就不推播並結束」</td><td>模糊地帶由 Claude 自行判斷，每天可能不同</td></tr>
+      <tr><th>API 的完整規格</th><td>Method、URL、Header、Timeout</td><td>Claude 沒有上次的記憶，只能猜</td></tr>
+      <tr><th>回應長什麼樣子</th><td>附上 JSON 範例與欄位說明</td><td>欄位可能對錯，例如把時數當天數</td></tr>
+      <tr><th>輸出範本</th><td>整份卡片 JSON，只留空格要填</td><td>每天的卡片顏色和排版都不一樣</td></tr>
+      <tr><th>失敗時怎麼辦</th><td>重試幾次、隔多久、最後通知誰</td><td>安靜地失敗，沒有人知道</td></tr>
+      <tr><th>時區</th><td>「日期用台灣時區（Asia/Taipei）」</td><td>8:55 在 UTC 還是凌晨 0:55，換個時段執行就可能差一天</td></tr>
+    </tbody></table></div>
+
+  <h3 style="margin-top:64px">它不是一次寫成的</h3>
+  <ol class="hist">
+    <li><time datetime="2026-04-09">4 月 9 日</time><div><b>最早是 Node.js 程式，跑在 GitHub Actions</b><p>能用，但從 GitHub 的機房連請假系統越來越不穩，常常抓不到資料。</p></div></li>
+    <li><time datetime="2026-11-11">11 月 11 日</time><div><b>把同樣的邏輯寫成 prompt，交給 Claude 排程</b><p>先只發到測試群組，和舊系統並行觀察。</p></div></li>
+    <li><time datetime="2026-11-19">11 月 19 日</time><div><b>發現假日也在發，用一句話請 Claude 修</b><p>我回覆「推播前加一步查台灣行事曆，做得到就加」。Claude 找資料來源、測試連線、抽查幾個假日，再更新自己的排程 prompt。</p></div></li>
+    <li><time datetime="2026-11-24">11 月 24 日</time><div><b>切到正式群組，停掉舊排程</b><p>同時加上防重複的鑰匙和紅色失敗卡片。prompt 從約 5,200 字長到 8,400 字。</p></div></li>
+    <li><time datetime="2026-12-08">12 月 8 日</time><div><b>補上 Email 備援</b><p>整理這一頁時發現，LINE 額度用完就沒有人會收到警告。於是加上寄信的步驟，也把重複鑰匙的回應從 200 更正為 409。</p></div></li>
+  </ol>
+
+  <details><summary>看完整 prompt（已去除敏感資料）</summary>
+    <p class="cap">這是 2026 年 12 月 8 日更新後的版本，規則與線上使用的相同，只把敏感資料換成假的。前面引用的執行紀錄都早於這次更新。</p>
+    <div class="copybox"><button type="button" data-copy="full">複製</button><pre id="full" tabindex="0">你是一個 LINE Bot 的請假通知推播任務。每次執行時做以下事情：
+
+### 步驟 0：先查台灣行事曆，放假日就不發
+
+用台灣時區（Asia/Taipei）取得今天日期，下載當年度的政府行政機關辦公日曆：
+- Method: GET
+- URL: https://raw.githubusercontent.com/ruyut/TaiwanCalendar/master/data/&lt;西元年&gt;.json
+- Timeout: 20 秒，失敗最多重試 2 次，每次間隔 5 秒
+
+回應是陣列，每筆格式：{"date": "YYYYMMDD", "week": "四", "isHoliday": true, "description": "開國紀念日"}
+
+判斷規則：
+- 找到今天那一筆，且 isHoliday 為 true → 今天放假：不要呼叫 請假系統 API、不要推播任何 LINE 訊息，在執行歷史記錄「今日放假（&lt;description，空白則寫週末&gt;），不推播」後直接結束。
+- 找到今天那一筆，且 isHoliday 為 false → 上班日（包含補班的週六），繼續步驟 1。
+- 行事曆下載失敗、或找不到今天那一筆 → 改用星期判斷：週六、週日不推播並結束；週一到週五繼續步驟 1，並在執行歷史註明「行事曆無法取得，改用星期判斷」。
+
+### 步驟 1：取得今日請假資料
+
+呼叫公司請假系統 API：
+- Method: GET
+- URL: https://hr.example.com/api/leaveToday?today=&lt;今天日期 YYYY/MM/DD&gt;
+- Header: Authorization: Basic &lt;base64(帳號:密碼)&gt;
+- Timeout: 30 秒
+- 若失敗最多重試 3 次，每次間隔 10 秒
+
+日期用台灣時區（Asia/Taipei）。
+
+預期回應格式：
+{
+  "date": "YYYY-MM-DD",
+  "leaves": [
+    {
+      "name": "員工姓名",
+      "type": "假別，例如 一般特休",
+      "startDate": "YYYY/MM/DD",
+      "endDate": "YYYY/MM/DD",
+      "startTime": "HH:MM",
+      "endTime": "HH:MM",
+      "duration": "例如 1天 / 3小時 / 0小時"
+    }
+  ]
+}
+
+### 步驟 2：組 Flex Message
+
+計算實際請假人數：對 leaves 陣列的 name 做 unique 去重（同一人多筆假單算 1 人）。
+
+分兩種情境：
+
+===== A. 無人請假（leaves 為空陣列）=====
+
+{
+  "type": "flex",
+  "altText": "📋 今日請假通知（&lt;todayParam&gt;）：無人請假",
+  "contents": {
+    "type": "bubble",
+    "header": {
+      "type": "box", "layout": "vertical", "paddingAll": "16px",
+      "backgroundColor": "#1a5c3a",
+      "contents": [
+        { "type": "text", "text": "📅 今日請假通知", "color": "#ffffff", "size": "lg", "weight": "bold" },
+        { "type": "text", "text": "&lt;todayParam&gt;", "color": "#cceedc", "size": "sm", "margin": "sm" }
+      ]
+    },
+    "body": {
+      "type": "box", "layout": "vertical", "paddingAll": "20px",
+      "contents": [
+        { "type": "text", "text": "✅ 今日無人請假", "color": "#2d9f6a", "size": "md", "align": "center", "weight": "bold" }
+      ]
+    }
+  }
+}
+
+===== B. 有人請假 =====
+
+altText: 📋 今日請假通知（&lt;todayParam&gt;）：&lt;去重人數&gt; 人請假
+
+summary 文字：
+- 若 leaves.length === 人數 → 今日共 N 人請假
+- 若 leaves.length &gt; 人數 → 今日共 N 人請假（M 筆假單）
+
+每筆 leave 的欄位處理：
+
+periodText（期間）：
+- 若 startDate !== endDate → {startDate 的 MM/DD} ~ {endDate 的 MM/DD}（{duration}）
+- 若 startDate === endDate → {startDate 的 MM/DD}（{duration}）
+- 若 duration 是空字串、"0小時" 或 "0天" → 不顯示括號那段
+
+timeText（時間）：
+- 若 startTime 和 endTime 都有 → {startTime} ~ {endTime}
+- 否則 → 全天
+
+Flex JSON 結構：
+
+{
+  "type": "flex",
+  "altText": "&lt;altText&gt;",
+  "contents": {
+    "type": "bubble",
+    "header": {
+      "type": "box", "layout": "vertical", "paddingAll": "16px",
+      "backgroundColor": "#1a5c3a",
+      "contents": [
+        { "type": "text", "text": "📅 今日請假通知", "color": "#ffffff", "size": "lg", "weight": "bold" },
+        { "type": "text", "text": "&lt;todayParam&gt;", "color": "#cceedc", "size": "sm", "margin": "sm" }
+      ]
+    },
+    "body": {
+      "type": "box", "layout": "vertical", "paddingAll": "16px",
+      "contents": [
+        { "type": "text", "text": "&lt;summary&gt;", "color": "#1a5c3a", "size": "sm", "weight": "bold", "margin": "none" },
+        &lt;以下每筆 leave 都要重複產生兩個元素：separator + box&gt;
+        { "type": "separator", "margin": "md" },
+        {
+          "type": "box", "layout": "vertical", "margin": "md",
+          "contents": [
+            { "type": "text", "text": "👤 &lt;name&gt;", "weight": "bold", "size": "md", "color": "#333333" },
+            {
+              "type": "box", "layout": "horizontal", "margin": "sm",
+              "contents": [
+                { "type": "text", "text": "假別", "color": "#888888", "size": "sm", "flex": 2 },
+                { "type": "text", "text": "&lt;type&gt;", "color": "#333333", "size": "sm", "flex": 5, "wrap": true }
+              ]
+            },
+            {
+              "type": "box", "layout": "horizontal", "margin": "sm",
+              "contents": [
+                { "type": "text", "text": "期間", "color": "#888888", "size": "sm", "flex": 2 },
+                { "type": "text", "text": "&lt;periodText&gt;", "color": "#333333", "size": "sm", "flex": 5, "wrap": true }
+              ]
+            },
+            {
+              "type": "box", "layout": "horizontal", "margin": "sm",
+              "contents": [
+                { "type": "text", "text": "時間", "color": "#888888", "size": "sm", "flex": 2 },
+                { "type": "text", "text": "&lt;timeText&gt;", "color": "#333333", "size": "sm", "flex": 5, "wrap": true }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
+
+### 步驟 2.5：計算 X-Line-Retry-Key（dedupe 用）
+
+為避免本機補推 push-now + Claude 排程雙邊成功時主群組收到重複訊息，用 LINE 的 X-Line-Retry-Key 機制 dedupe。LINE 會在 24 小時內 dedupe 相同 key 的推播（重複的 key 會回 409，不會再送一次）。
+
+演算法：
+1. seed = "&lt;主群組 ID&gt;" + "::" + &lt;步驟 2 產生的 Flex Message 整個物件的 JSON 字串（compact，無多餘空白）&gt;
+2. hex = SHA-256(seed) 的 hex digest（小寫 64 字元）
+3. retryKey = hex 的 UUID 格式化：取前 32 字元，拆成 8-4-4-4-12：
+   hex[0:8] + "-" + hex[8:12] + "-" + hex[12:16] + "-" + hex[16:20] + "-" + hex[20:32]
+4. 結果會是形如 "a1b2c3d4-e5f6-7890-abcd-ef1234567890" 的 UUID 字串
+
+同內容同群組 → 同 retryKey → LINE 24hr 內 dedupe；內容變動（例如新增請假人）→ 新 retryKey → 不被誤擋。
+
+用你能用的工具計算（python hashlib、openssl、node crypto 都可以）。
+
+### 步驟 3：推播 Flex Message 到主群組
+
+呼叫 LINE Push Message API：
+- Method: POST
+- URL: https://api.line.me/v2/bot/message/push
+- Headers:
+  - Authorization: Bearer &lt;LINE Channel Access Token&gt;
+  - Content-Type: application/json
+  - X-Line-Retry-Key: &lt;步驟 2.5 計算出的 UUID&gt;
+- Body:
+  {
+    "to": "&lt;主群組 ID&gt;",
+    "messages": [&lt;步驟 2 產生的 Flex Message&gt;]
+  }
+
+LINE 回傳非 200 時：
+- HTTP 409 → 相同內容 24 小時內已經送過，視為成功，在執行歷史記錄「已推播過，未重複發送」，不進步驟 4、5
+- HTTP 429 → 額度用完或請求過多，LINE 警告也會送不出去，跳過步驟 4，直接到步驟 5 寄 email
+- 其他 HTTP 4xx → 記錄錯誤，跳過步驟 4，直接到步驟 5 寄 email
+- HTTP 5xx / 連線失敗 → 跳到步驟 4
+
+### 步驟 4：失敗 → 推錯誤通知 Flex 到測試群組 ALERT_GROUP_ID
+
+若步驟 1 重試 3 次後仍失敗，或步驟 3 LINE 推播 5xx / 連線失敗，組一個錯誤 Flex Message：
+
+errorText 內容（純文字，用 \n 換行）：
+⚠️ 請假通知發送失敗：無法取得 API 資料
+日期：&lt;todayParam&gt;
+錯誤：&lt;錯誤原因&gt;
+
+Flex JSON：
+
+{
+  "type": "flex",
+  "altText": "&lt;errorText&gt;",
+  "contents": {
+    "type": "bubble",
+    "header": {
+      "type": "box", "layout": "vertical", "paddingAll": "16px",
+      "backgroundColor": "#b02a37",
+      "contents": [
+        { "type": "text", "text": "⚠️ 請假通知發送失敗", "color": "#ffffff", "size": "lg", "weight": "bold" }
+      ]
+    },
+    "body": {
+      "type": "box", "layout": "vertical", "paddingAll": "16px", "spacing": "md",
+      "contents": [
+        { "type": "text", "text": "&lt;errorText&gt;", "wrap": true, "size": "sm", "color": "#333333" },
+        { "type": "separator", "margin": "sm" },
+        { "type": "text", "text": "💻 本機補推步驟", "weight": "bold", "size": "sm", "color": "#b02a37" },
+        {
+          "type": "box", "layout": "vertical", "spacing": "xs",
+          "contents": [
+            { "type": "text", "text": "① 到專案資料夾：", "size": "xs", "color": "#666666" },
+            { "type": "text", "text": "C:\path\to\your-project", "size": "xs", "color": "#333333", "wrap": true },
+            { "type": "text", "text": "② 雙擊執行 push-now.cmd", "size": "xs", "color": "#666666", "margin": "sm" }
+          ]
+        }
+      ]
+    },
+    "footer": {
+      "type": "box", "layout": "vertical", "paddingAll": "12px", "spacing": "sm",
+      "contents": [
+        {
+          "type": "button",
+          "style": "primary",
+          "color": "#b02a37",
+          "height": "sm",
+          "action": {
+            "type": "uri",
+            "label": "手動觸發重跑",
+            "uri": "https://github.com/&lt;帳號&gt;/&lt;repo&gt;/actions/workflows/daily-leave-report.yml"
+          }
+        },
+        {
+          "type": "text",
+          "text": "在 GitHub 頁面右上點「Run workflow」→ Run\n（手機建議裝 GitHub Mobile app）",
+          "size": "xxs", "color": "#888888", "wrap": true, "align": "center"
+        }
+      ]
+    }
+  }
+}
+
+推播到 ALERT_GROUP_ID（**不帶** X-Line-Retry-Key，每次失敗都要能通知）：
+- Method: POST
+- URL: https://api.line.me/v2/bot/message/push
+- Headers:
+  - Authorization: Bearer &lt;LINE Channel Access Token&gt;
+  - Content-Type: application/json
+- Body:
+  {
+    "to": "&lt;管理群組 ID&gt;",
+    "messages": [&lt;錯誤 Flex Message&gt;]
+  }
+
+這則警告沒有成功送出（任何非 200 或連線失敗）→ 到步驟 5 寄 email。
+
+### 步驟 5：LINE 發不出去 → 寄 email 給管理者
+
+LINE 額度用完或權杖失效時，步驟 4 的警告走同一個 Bot，一樣送不出去，所以改用 email 通知，不可以只寫在執行歷史就結束。
+
+符合以下任一情況就寄信：
+- 步驟 3 回 429（額度用完或請求過多）
+- 步驟 3 回 409 以外的其他 4xx（例如 401 權杖失效、400 Bot 不在群組）
+- 步驟 4 的警告推播沒有成功（任何非 200 或連線失敗）
+
+用 Gmail 連接器的寄信工具直接寄出（不是建立草稿）。任務擁有者已指定並同意自動寄給以下兩個地址，不需要再確認；不可寄給其他人：
+- 收件人：you@example.com、you@company.example（同一封信）
+- 主旨：⚠️ LINE 請假通知發送失敗（&lt;todayParam&gt;）：&lt;原因簡述，例如 本月額度已用完&gt;
+- 內文（純文字）：
+  日期：&lt;todayParam&gt;
+  失敗步驟：&lt;步驟 1 取得請假資料 / 步驟 3 推播主群組 / 步驟 4 推播警告&gt;
+  HTTP 狀態碼：&lt;狀態碼，連線失敗則寫連線失敗&gt;
+  錯誤訊息：&lt;對方回應的 message 原文&gt;
+  結果：今天的請假通知沒有送到 LINE 群組
+  建議處理：&lt;依下列規則擇一&gt;
+
+建議處理的寫法：
+- 429 且 message 提到 monthly limit → 本月 LINE 免費額度已用完，需到 LINE Official Account Manager 升級方案，或等下個月額度重置；本機補推用的是同一個 Bot，也會失敗
+- 429 其他情況 → 請求過於頻繁，稍後執行本機 push-now.cmd 補推
+- 401 → Channel access token 失效，需到 LINE Developers 重新產生並更新本任務的 prompt
+- 其他 → 依錯誤訊息檢查，排除後執行本機 push-now.cmd 補推
+
+規則：
+- 信件內不可放入 Authorization header、token、帳號密碼或群組 ID
+- 每次執行最多寄一封；寄信工具明確回傳失敗時，隔 10 秒再試一次
+- 寄出後，在執行歷史記錄「LINE 發送失敗（&lt;原因&gt;），已寄 email 通知」
+- 找不到 Gmail 連接器或重試後仍失敗，在執行歷史第一行寫「❌ LINE 發送失敗，email 也沒寄出：&lt;原因&gt;」，不可以寫成成功
+
+### 注意事項
+
+- todayParam 格式必須是 YYYY/MM/DD（例如 2026/11/11），取台灣時區
+- Flex Message JSON 不能有註解或 placeholder（如 &lt;name&gt;），要輸出合法 JSON
+- 若推播成功，在執行歷史記錄「推播成功，共 N 人請假 / 無人請假」</pre></div>
+  </details>
+</div></section>
+
+<section id="traps"><div class="wrap">
+  <h2>容易踩的坑</h2>
+  <div class="traps">
+    <div><h3>金鑰寫在 prompt 裡，就等於寫在每一天的紀錄裡</h3><p>最省事的做法是把 LINE 權杖和系統密碼直接放進 prompt，但每次執行的對話都會留下一份，分享任何一天的紀錄就會外洩。</p><p>比較好的做法是架一個小型轉發服務保管權杖，prompt 只拿一把用途受限、隨時可換的鑰匙。至少也要用權限最小的專用帳號。</p></div>
+    <div><h3>推到群組，是按人數計費</h3><p>LINE 的訊息則數以收到的人數計算。10 人的群組推一次算 10 則，一個月 22 個工作日就是 220 則，已經超過每月 200 則的免費額度。</p><p>額度用完時 API 會回 429，訊息不會送出。</p></div>
+    <div><h3>失敗通知和正式通知走同一條路</h3><p>兩者用同一個 LINE 機器人的話，額度用完或權杖失效時，警告也送不出去，只會安靜地失敗。這套流程原本就是這樣。</p><p>解法是讓最後一道通知走另一個管道。現在的版本會改寄 Email，前提是排程任務有連上 Gmail，而且寄信不需要逐次核准。</p></div>
+    <div><h3>歷史記錄標「失敗」，不一定是沒發出去</h3><p>11/30 那次在清單上標著失敗，點進去看，LINE 其實已經回了 200，只是中途有一個指令被擋下。</p><p>判斷有沒有送出，要看 LINE 回的是不是 200。補發之前先確認，防重複的鑰匙則是最後一道保險。</p></div>
+    <div><h3>LINE Notify 已經不能用了</h3><p>網路上很多舊教學用的是 LINE Notify，它在 2025 年 3 月 31 日結束服務。現在要用 Messaging API，也就是建立一個官方帳號當機器人。</p></div>
+    <div><h3>機器人要先進群組</h3><p>機器人不在群組裡，推播會回 400。「允許加入群組」這個選項預設是關閉的，要先到 LINE Developers 後台打開。</p></div>
+  </div>
+</div></section>
+
+<section id="diy" class="tint"><div class="wrap">
+  <h2>自己做一個</h2>
+  <p class="lead">換掉資料來源和條件，同樣的骨架可以拿來監控庫存、網站狀態、匯率或報名人數。</p>
+  <ol class="prep">
+    <li><b>建立 LINE 機器人。</b>申請 LINE 官方帳號並啟用 Messaging API，在 LINE Developers 後台取得 Channel Access Token。</li>
+    <li><b>拿到群組 ID。</b>打開「允許加入群組」，把機器人邀進群組。群組 ID 只會出現在 webhook 事件的 <code>source.groupId</code>，所以需要一個臨時的 webhook 接一次，拿到 C 開頭的 33 碼就可以關掉。</li>
+    <li><b>確認資料來源連得到。</b>它必須能從外網存取，也要能從 Claude 的沙盒連到。</li>
+    <li><b>先推到測試群組。</b>在 Claude 的「排程任務」新增任務，貼上 prompt，按「立即執行」，再點進歷史記錄看每一步。</li>
+    <li><b>觀察幾天再切正式群組。</b>至少要遇過一次條件不符合的日子，確認它真的會安靜。</li>
+  </ol>
+  <div class="copybox"><button type="button" data-copy="mini">複製</button><pre id="mini" tabindex="0">你是一個監控通知任務。每次執行時依序做以下事情：
+
+### 步驟 1：取得資料
+- Method: GET
+- URL: &lt;資料來源網址&gt;
+- Timeout: 30 秒，失敗最多重試 3 次，每次間隔 10 秒
+- 日期一律用台灣時區（Asia/Taipei）
+- 預期回應：&lt;貼一份真實的 JSON 範例，並說明每個欄位&gt;
+
+### 步驟 2：判斷條件
+- 如果 &lt;條件，例如 stock 小於 10&gt; → 繼續步驟 3
+- 否則 → 不要推播，記錄「條件未達，不推播」後結束
+
+### 步驟 3：推播到 LINE
+- Method: POST
+- URL: https://api.line.me/v2/bot/message/push
+- Header: Authorization: Bearer &lt;LINE 權杖&gt;
+- Header: Content-Type: application/json
+- Body: {"to": "&lt;群組 ID&gt;", "messages": [{"type": "text", "text": "&lt;訊息範本&gt;"}]}
+- 回 200 才算成功
+
+### 步驟 4：失敗處理
+步驟 1 重試後仍失敗，或步驟 3 沒有回 200 → 通知 &lt;另一個管道&gt;，附上日期與錯誤原因
+
+### 注意事項
+- 不要推播到上面沒有列出的對象
+- 結束時用一句話記錄結果：推播成功／條件未達／失敗原因</pre></div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <p>LINE 的行為依官方文件查證，查閱日期為 2026 年 12 月 8 日：</p>
+  <ul>
+    <li><a href="https://developers.line.biz/en/docs/messaging-api/retrying-api-request/">重送請求與 Retry Key</a></li>
+    <li><a href="https://developers.line.biz/en/docs/messaging-api/pricing/">訊息則數的計算方式</a></li>
+    <li><a href="https://developers.line.biz/en/docs/messaging-api/group-chats/">群組聊天與群組 ID</a></li>
+    <li><a href="https://notify-bot.line.me/closing-announce">LINE Notify 結束服務公告</a></li>
+    <li><a href="https://github.com/ruyut/TaiwanCalendar">TaiwanCalendar 辦公日曆資料</a></li>
+  </ul>
+</div></footer>
+
+<script>
+(function(){
+  var ORDER=['fire','box','cal','api','flex','key','push','line','log'];
+  var head=function(d){return '<div class="flex-h">📅 今日請假通知<small>'+d+'</small></div>'};
+  var bubble=function(room,inner,cls){return '<div class="chat-top">'+room+'</div><div class="msg"><div class="ava">假</div><div><div class="from">請假通知機器人</div><div class="flex '+(cls||'')+'">'+inner+'</div></div></div>'};
+  var S={
+    none:{skip:[],exit:null,
+      n:{fire:'實際觸發時間 08:55:34。',box:'全新的對話，沒有昨天的記憶。',cal:'週二，isHoliday 是 False，繼續。',api:'第一次呼叫就回 200，假單是空的。',flex:'套用「無人請假」的 A 版。',key:'用群組 ID 和內容算出 UUID。',push:'LINE 回 HTTP 200。',line:'群組收到一張綠色卡片。',log:'「推播成功，無人請假。」'},
+      chat:bubble('部門群組',head('2026/12/08')+'<div class="flex-b"><div class="flex-ok">✅ 今日無人請假</div></div>'),
+      cap:'沒人請假也會發。這樣大家才分得出「沒人請假」和「系統壞了」。'},
+    one:{skip:[],exit:null,
+      n:{fire:'在 8:56 左右開始執行。',box:'全新的對話，沒有昨天的記憶。',cal:'第一個指令被安全檢查擋下，重新執行後確認是上班日。',api:'第 1 次斷線，等 10 秒，第 2 次回 200。',flex:'套用「有人請假」的 B 版，填入 1 筆假單。',key:'內容不同，鑰匙也不同。',push:'LINE 回 HTTP 200。',line:'群組收到請假名單。',log:'「推播成功，共 1 人請假。」'},
+      chat:bubble('部門群組',head('2026/11/30')+'<div class="flex-b"><div class="sum">今日共 1 人請假</div><hr><b>👤 王小明</b><dl><dt>假別</dt><dd>一般特休</dd><dt>期間</dt><dd>11/30（1天）</dd><dt>時間</dt><dd>09:00 ~ 18:00</dd></dl></div>'),
+      cap:'中間出了兩次小狀況，群組裡的人完全不會察覺。'},
+    off:{skip:['api','flex','key','push','line'],exit:'cal',
+      n:{fire:'放假日一樣會觸發。',box:'全新的對話，沒有昨天的記憶。',cal:'週日，isHoliday 是 True，到此為止。',api:'沒有執行。',flex:'沒有執行。',key:'沒有執行。',push:'沒有執行。',line:'沒有訊息。',log:'「今日放假（週末），不推播。」'},
+      chat:'<div class="chat-top">部門群組</div><div class="quiet">今天沒有新訊息</div>',
+      cap:'條件不符合時保持安靜，這也是正確的結果。'},
+    bad:{skip:['flex','key','push','line'],exit:'api',
+      n:{fire:'照常觸發。',box:'全新的對話，沒有昨天的記憶。',cal:'上班日，繼續。',api:'連續 4 次都失敗，改走失敗通知。',flex:'沒有資料可以填，略過。',key:'略過。',push:'不推主群組。',line:'主群組沒有訊息。',log:'記下失敗原因，方便事後查。'},
+      chat:bubble('管理群組','<div class="flex-h">⚠️ 請假通知發送失敗</div><div class="flex-b">無法取得 API 資料<br>日期：2026/12/08<br>錯誤：連線逾時<hr><b>💻 本機補推步驟</b><br>雙擊執行 push-now.cmd<span class="flex-btn">手動觸發重跑</span></div>','bad'),
+      cap:'這張卡片只送到管理群組。畫面依 prompt 的範本繪製，內容是假設的。'},
+    quota:{skip:['line'],exit:'push',
+      n:{fire:'照常觸發。',box:'全新的對話，沒有昨天的記憶。',cal:'上班日，繼續。',api:'第一次呼叫就回 200。',flex:'照常組好卡片。',key:'照常算出鑰匙。',push:'LINE 回 HTTP 429，改寄 Email。',line:'群組沒有訊息。',log:'「LINE 發送失敗（本月額度已用完），已寄 email 通知。」'},
+      chat:'<div class="chat-top">管理者的信箱</div><div class="flex bad" style="margin:14px"><div class="flex-h">⚠️ LINE 請假通知發送失敗<small>2026/12/08：本月額度已用完</small></div><div class="flex-b">失敗步驟：步驟 3 推播主群組<br>HTTP 狀態碼：429<br>結果：今天的請假通知沒有送到 LINE 群組<hr><b>建議處理</b><br>升級方案，或等下個月額度重置</div></div>',
+      cap:'LINE 送不出去，就換一條路。信件內容依 prompt 的範本繪製，是假設的。'}
+  };
+  var still=matchMedia('(prefers-reduced-motion:reduce)').matches, timers=[];
+  function show(id,animate){
+    var s=S[id]; timers.forEach(clearTimeout); timers=[];
+    var lit=ORDER.filter(function(k){return s.skip.indexOf(k)<0});
+    document.querySelectorAll('.stop').forEach(function(li){
+      var k=li.dataset.k;
+      li.querySelector('.note').textContent=s.n[k];
+      li.classList.remove('on','go');
+      li.classList.toggle('skip',s.skip.indexOf(k)>=0);
+      var ex=li.querySelector('.exit'); if(ex) ex.classList.remove('on');
+      if(lit.indexOf(k)<0) return;
+      var light=function(){
+        li.classList.add('on');
+        var next=ORDER[ORDER.indexOf(k)+1];
+        if(next&&lit.indexOf(next)>=0) li.classList.add('go');
+        if(ex&&s.exit===k) ex.classList.add('on');
+      };
+      if(animate&&!still) timers.push(setTimeout(light,lit.indexOf(k)*110)); else light();
+    });
+    document.getElementById('chat').innerHTML=s.chat;
+    document.getElementById('chat-cap').textContent=s.cap;
+    document.querySelectorAll('.tabs button').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.s===id)});
+  }
+  document.querySelectorAll('.tabs button').forEach(function(b){b.addEventListener('click',function(){show(b.dataset.s,true)})});
+  show('none',false);
+
+  /* 防重複鑰匙：與 prompt 步驟 2.5 相同的演算法 */
+  var D='2026/12/08', GID='C'+'0'.repeat(32);
+  var T=function(o){return Object.assign({type:'text'},o)};
+  function build(people){
+    var hd={type:'box',layout:'vertical',paddingAll:'16px',backgroundColor:'#1a5c3a',contents:[T({text:'📅 今日請假通知',color:'#ffffff',size:'lg',weight:'bold'}),T({text:D,color:'#cceedc',size:'sm',margin:'sm'})]};
+    if(!people.length) return {type:'flex',altText:'📋 今日請假通知（'+D+'）：無人請假',contents:{type:'bubble',header:hd,body:{type:'box',layout:'vertical',paddingAll:'20px',contents:[T({text:'✅ 今日無人請假',color:'#2d9f6a',size:'md',align:'center',weight:'bold'})]}}};
+    var c=[T({text:'今日共 '+people.length+' 人請假',color:'#1a5c3a',size:'sm',weight:'bold',margin:'none'})];
+    people.forEach(function(n){
+      c.push({type:'separator',margin:'md'});
+      c.push({type:'box',layout:'vertical',margin:'md',contents:[T({text:'👤 '+n,weight:'bold',size:'md',color:'#333333'})].concat([['假別','一般特休'],['期間','12/08（1天）'],['時間','09:00 ~ 18:00']].map(function(r){
+        return {type:'box',layout:'horizontal',margin:'sm',contents:[T({text:r[0],color:'#888888',size:'sm',flex:2}),T({text:r[1],color:'#333333',size:'sm',flex:5,wrap:true})]}}))});
+    });
+    return {type:'flex',altText:'📋 今日請假通知（'+D+'）：'+people.length+' 人請假',contents:{type:'bubble',header:hd,body:{type:'box',layout:'vertical',paddingAll:'16px',contents:c}}};
+  }
+  var P={none:[],one:['王小明'],two:['王小明','陳大文']};
+  async function key(id){
+    var out=document.getElementById('key');
+    if(!(window.crypto&&crypto.subtle)){out.textContent='這個瀏覽器環境不支援 SHA-256 計算，請改用 https 開啟';return}
+    var buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(GID+'::'+JSON.stringify(build(P[id]))));
+    var h=Array.from(new Uint8Array(buf)).map(function(b){return b.toString(16).padStart(2,'0')}).join('');
+    out.textContent=[h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20,32)].join('-');
+  }
+  document.querySelectorAll('input[name=k]').forEach(function(r){r.addEventListener('change',function(){key(r.value)})});
+  key((document.querySelector('input[name=k]:checked')||{}).value||'none');
+
+  document.querySelectorAll('[data-copy]').forEach(function(b){
+    b.addEventListener('click',async function(){
+      var el=document.getElementById(b.dataset.copy);
+      try{await navigator.clipboard.writeText(el.textContent);b.textContent='已複製'}
+      catch(e){var r=document.createRange();r.selectNodeContents(el);var s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='已選取，請按 Ctrl+C'}
+      setTimeout(function(){b.textContent='複製'},2200);
+    });
+  });
+})();
+</script>
+</body>
+</html>
